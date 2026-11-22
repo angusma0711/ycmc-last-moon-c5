@@ -82,6 +82,13 @@ function dispatch(action) {
 }
 
 function token(player, interactive = false, marker = false) {
+  const terms = marker && publicMode && !player.place ? Number(player.jailed) : 0;
+  if (terms > 0) {
+    const label = name(player) + '，剩餘禁閉 ' + terms + ' 次';
+    return '<span class="token jailed-token" role="img" aria-label="' + label + '" title="' + label +
+      '" style="--token:' + palette[player.id] + '"><b>' + (player.id + 1) +
+      '</b><span class="term-badge">🔒' + terms + '</span></span>';
+  }
   const inner = '<span class="token" style="--token:' + palette[player.id] + '">' + (player.id + 1) + '</span>';
   if (!interactive) return inner;
   return button(inner, 'select', 'data-index="' + player.id + '" aria-label="' + name(player) + '" title="' +

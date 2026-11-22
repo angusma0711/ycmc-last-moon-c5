@@ -478,3 +478,25 @@ body.evil {
 .evil .evil-brief { margin: .45rem 0 .7rem; color: #633449; line-height: 1.5; }
 .evil .setup h2, .evil .turn h2 { border-inline-start: .3rem solid #995269; padding-inline-start: .5rem; }
 .evil .board-panel > .legend { background: #f1e6eb; }
+
+.public .pawns .token.jailed-token {
+  width: auto;
+  height: auto;
+  min-width: 1.65em;
+  aspect-ratio: auto;
+  border-radius: .42em;
+  overflow: hidden;
+  outline: 1px solid #634a37;
+}
+.jailed-token b { padding: .08em .15em; }
+.term-badge {
+  justify-self: stretch;
+  padding: .14em .18em;
+  background: #312638;
+  color: white;
+  font-size: .9em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.public .tile.crowded:has(.jailed-token) .pawns { gap: 1px; }
+.public .tile.crowded .token.jailed-token { font-size: clamp(.32rem, 1.38cqw, .73rem); }
