@@ -62,7 +62,7 @@ function dispatch(action) {
   if (next === state) return false;
   undo = state;
   if (state.active !== next.active) selected = next.active;
-  if (state.phase !== next.phase) tradeFrom = null;
+  if (state.phase !== next.phase || state.swapLanding?.player !== next.swapLanding?.player) tradeFrom = null;
   state = next;
   publish();
   render();
@@ -85,7 +85,7 @@ function coordinates(index) {
 
 function renderBoard(view) {
   const players = view?.players ?? [];
-  const active = view && view.phase !== 'ended' ? players[view.active] : null;
+  const active = view && view.phase !== 'ended' ? players[view.landing ?? view.swapLanding?.player ?? view.active] : null;
   const winner = view?.winners.length ? players[view.winners[0]] : null;
   const banner = winner ? '<span class="winner">🏆 ' + name(winner) + '</span>' : '';
   $('board-status').innerHTML = banner +
@@ -149,7 +149,7 @@ function turnControls(player, next) {
   if (phase === 'arrestOffer') return '<h3>交一把鑰匙拘捕誰？</h3><div class="choices">' + arrestChoices() +
     '</div>' + choice('保留鑰匙', 'arrest', -1, 'quiet');
   if (phase === 'roll') {
-    const swapTargets = player.skills[3] && !proactive ? state.players.filter(p => p !== player && !p.place) : [];
+    const swapTargets = player.skills[3] && !proactive ? state.players.filter(p => p !== player && !p.place && p.square !== player.square) : [];
     const diceSkills = !proactive && player.skills[0];
     return button(icon('🎲') + '　擲骰前進', 'roll', '', 'primary roll-button') +
       (diceSkills ? '<details><summary>⚡ 使用技能</summary><div class="choices">' + diceSkillChoices(player) + '</div></details>' : '') +
@@ -188,10 +188,15 @@ function skillsLabel(i) {
 function turnCards(view) {
   const reveals = view.reveals ?? [];
   return reveals.length ? '<div class="turn-cards" aria-label="本回合卡牌">' + reveals.map(card => {
+    const recipient = card.player === undefined ? '' : ' · ' + name(view.players[card.player]);
+    if (card.kind === 'jail') {
+      return '<article class="reveal-card">' + imageIcon('jail') +
+        '<div><small>禁閉格' + recipient + '</small><strong>' + escapeHTML(card.detail) + '</strong></div></article>';
+    }
     if (card.kind === 'material') {
       const [title, symbol] = game.materials[card.index];
       return '<article class="reveal-card resource-card">' + icon(symbol) +
-        '<div><small>獲得物資</small><strong>' + title + '</strong></div><b class="gain-quantity">＋1</b></article>';
+        '<div><small>獲得物資' + recipient + '</small><strong>' + title + '</strong></div><b class="gain-quantity">＋1</b></article>';
     }
     const event = card.kind === 'event';
     const eventImages = [0, 1, 2, 5, 4, 5, 6, 6];
@@ -203,7 +208,7 @@ function turnCards(view) {
     return '<article class="reveal-card ' + (event ? 'event-card' : 'skill-card') + '">' +
       '<div class="reveal-image" style="--x:' + (image % 4 * 100 / 3) + '%;--y:' +
       (Math.floor(image / 4) * 100 / 3) + '%" aria-hidden="true"></div><div><small>' +
-      caption + '</small><strong>' + title + '</strong><span>' + escapeHTML(detail) + '</span></div></article>';
+      caption + recipient + '</small><strong>' + title + '</strong><span>' + escapeHTML(detail) + '</span></div></article>';
   }).join('') + '</div>' : '';
 }
 
@@ -225,7 +230,7 @@ function renderPanel(view) {
         (p.place ? '<span title="成功逃出">🏁</span>' : '') + '</li>').join('') + '</ol></section>';
     return;
   }
-  const player = view.players[view.active];
+  const player = view.players[view.landing ?? view.swapLanding?.player ?? view.active];
   const next = !publicMode && game.nextPlayer(view);
   $('panel').innerHTML = '<section class="card turn"><div class="turn-top"><span>第 ' + view.round +
     ' 輪</span>' + (next && next !== player ? '<small>下一位　' + name(next) + '</small>' : '') +
@@ -563,7 +568,7 @@ if (publicMode && roomId) {
         connectHost();
         break;
       case 'rules':
-        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul><li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li></ul>' + button('關閉', 'close');
+        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul><li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li><li>因技能或事件移到新格時，觸發新格效果。交換位置時，兩人依序結算。</li></ul>' + button('關閉', 'close');
         $('dialog').showModal();
         break;
       case 'new':

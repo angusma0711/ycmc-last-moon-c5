@@ -135,7 +135,7 @@ test('events chain, draw without replacement, and backwards movement grants no p
   state = move(state, 2);
   assert.equal(current(state).square, 5);
   assert.equal(current(state).steps, 2);
-  assert.equal(current(state).jailed, false);
+  assert.equal(current(state).jailed, true);
   assert.equal(state.deck.length, 0);
   const drawn = [];
   for (let i = 0; i < 8; i++) {
@@ -157,13 +157,13 @@ test('reactions, capacity, warrant and swap obey timing and inventory rules', ()
   state = act(state, 'swap', { index: 1 });
   assert.equal(current(state).square, 5);
   assert.equal(current(state).steps, 0);
-  assert.equal(current(state).jailed, false);
+  assert.equal(current(state).jailed, true);
   state = move(state, 2);
   assert.equal(state.phase, 'protect');
   state = act(state, 'protect', { use: true });
   assert.deepEqual(current(state).materials, [1, 0, 0]);
   assert.equal(current(state).skills[2], 0);
-  assert.deepEqual(state.reveals.map(({ kind, index }) => [kind, index]), [['skill', 3], ['event', 4], ['skill', 2]]);
+  assert.deepEqual(state.reveals.map(({ kind, index }) => [kind, index]), [['skill', 3], ['jail', 0], ['event', 4], ['skill', 2]]);
 
   state = start();
   current(state).skills = [1, 1, 0, 0, 0];
@@ -228,4 +228,30 @@ test('post or bounty costs a key, bail trades a chosen material, immunity expire
     state = act(move(state, 1), 'next');
     assert(game.targets(state).some(p => p.id === 1));
   }
+});
+
+test('swap resolves both landings and assigns interactive choices to each moved player', () => {
+  let state = start();
+  current(state).square = 20;
+  current(state).skills[3] = 1;
+  state.players[1].square = 7;
+  state.players[1].materials = [2, 0, 0];
+  state.deck = [1];
+
+  state = act(state, 'swap', { index: 1 });
+  assert.equal(state.phase, 'chooseMaterial');
+  assert.equal(game.publicView(state).landing, 0);
+  assert.equal(act(state, 'roll'), state);
+  state = act(JSON.parse(JSON.stringify(state)), 'material', { index: 1 });
+  assert.equal(state.phase, 'station');
+  assert.equal(state.active, 0);
+  assert.equal(game.publicView(state).landing, 1);
+  state = act(state, 'trade', { from: 0, index: 2 });
+  assert.deepEqual(state.players.map(p => p.materials), [[0, 1, 0], [1, 0, 1]]);
+  assert.deepEqual(state.players.map(p => p.steps), [0, 0]);
+  assert.deepEqual(state.reveals.filter(card => card.kind === 'material').map(card => card.player), [0, 1]);
+  assert.equal(state.phase, 'roll');
+  assert.equal(game.publicView(state).landing, undefined);
+  assert(state.proactive);
+  assert.equal(state.active, 0);
 });

@@ -8,7 +8,7 @@
     ['加速前進', '⚡', '額外前進 1–3 格'],
     ['逃離禁閉', '🔓', '取消本次停一回合'],
     ['保護物資', '🛡️', '阻止這次物資損失'],
-    ['位置交換', '🔀', '擲骰前交換位置'],
+    ['位置交換', '🔀', '交換後，兩人各自觸發新格'],
     ['拘捕令', '🔒', '擲骰前指定一名對手入獄'],
   ];
   const tiles = {
@@ -51,7 +51,9 @@
   }
 
   function reveal(state, kind, index, detail) {
-    (state.reveals ??= []).push({ kind, index, detail });
+    const card = { kind, index, detail };
+    if (state.swapLanding) card.player = state.swapLanding.player;
+    (state.reveals ??= []).push(card);
   }
 
   function checkWinner(state, player) {
@@ -62,14 +64,26 @@
     record(state, player, player.place === 1 ? '🏆 冠軍！成功逃出' : '🏅 第 ' + player.place + ' 名');
   }
 
-  function finish(state) {
+  const landingPlayer = state => state.swapLanding?.player ?? state.active;
+
+  function finish(state, random) {
     state.phase = 'next';
-    checkWinner(state, state.players[state.active]);
+    checkWinner(state, state.players[landingPlayer(state)]);
+    if (!state.swapLanding) return;
+
+    const { next } = state.swapLanding;
+    if (next !== undefined) {
+      state.swapLanding = { player: next };
+      resolveLanding(state, state.players[next], random);
+    } else {
+      delete state.swapLanding;
+      if (!state.players[state.active].place) state.phase = 'roll';
+    }
   }
 
-  function offerRegularTrade(state, player) {
+  function offerRegularTrade(state, player, random) {
     if (surplus(player, 3).length) state.phase = 'trade';
-    else finish(state);
+    else finish(state, random);
   }
 
   function gainMaterial(state, player, index, log = true) {
@@ -96,7 +110,7 @@
   }
 
   function targets(state) {
-    return playable(state).filter(p => p.id !== state.active && !p.jailed && !p.protected);
+    return playable(state).filter(p => p.id !== landingPlayer(state) && !p.jailed && !p.protected);
   }
 
   function offerArrest(state, player) {
@@ -113,7 +127,7 @@
   function resolveLanding(state, player, random, depth = 0) {
     if (depth >= 8) {
       record(state, player, '連續事件已達上限');
-      offerRegularTrade(state, player);
+      offerRegularTrade(state, player, random);
       return;
     }
     const tile = board[player.square - 1];
@@ -134,7 +148,7 @@
           resolveLanding(state, player, random, depth + 1);
           return;
         case 3:
-          player.jailed = !player.protected;
+          if (!player.protected) player.jailed = true;
           if (player.protected) state.reveals.at(-1).detail = '出獄保護生效';
           break;
         case 4: {
@@ -155,7 +169,8 @@
         case 6:
         case 7:
           move(state, player, -2);
-          break;
+          resolveLanding(state, player, random, depth + 1);
+          return;
       }
     }
     if (tile === 'material') gainMaterial(state, player, pick([0, 1, 2], random));
@@ -174,8 +189,10 @@
     }
     if (tile === 'post' && offerArrest(state, player)) return;
     if (tile === 'jail') {
-      player.jailed = !player.protected;
-      record(state, player, player.protected ? '出獄保護生效' : '🔒 下回合禁閉');
+      if (!player.protected) player.jailed = true;
+      const detail = player.protected ? '出獄保護生效' : '下回合禁閉';
+      if (depth || state.swapLanding) reveal(state, 'jail', 0, detail);
+      record(state, player, '🔒 ' + detail);
     }
     if (tile === 'exchange') {
       if (surplus(player, 2).length) {
@@ -184,7 +201,7 @@
       }
       record(state, player, '交換站 · 沒有多餘物資');
     }
-    offerRegularTrade(state, player);
+    offerRegularTrade(state, player, random);
   }
 
   function roll(state, player, random) {
@@ -242,7 +259,7 @@
   function apply(previous, action, random = Math.random) {
     if (!previous) return previous;
     const state = JSON.parse(JSON.stringify(previous));
-    const player = state.players[state.active];
+    const player = state.players[landingPlayer(state)];
     const phase = state.phase;
     const index = action.index;
     if (phase === 'ended') return previous;
@@ -262,7 +279,7 @@
         if (!offer && (phase !== 'roll' || state.proactive || !player.skills[4])) return previous;
         if (offer && index === -1) {
           record(state, player, '略過拘捕');
-          offerRegularTrade(state, player);
+          offerRegularTrade(state, player, random);
           break;
         }
         const target = targets(state).find(p => p.id === index);
@@ -279,7 +296,7 @@
         }
         record(state, player, (offer ? '交出鑰匙 · ' : '使用拘捕令 · ') + detail);
         record(state, target, '被 ' + player.name + ' 拘捕', false);
-        if (offer) offerRegularTrade(state, player);
+        if (offer) offerRegularTrade(state, player, random);
         break;
       }
       case 'bonus':
@@ -294,13 +311,15 @@
         break;
       case 'swap': {
         const target = state.players[index];
-        if (phase !== 'roll' || state.proactive || !player.skills[3] || !target || target === player || target.place) return previous;
+        if (phase !== 'roll' || state.proactive || !player.skills[3] || !target || target === player || target.place || target.square === player.square) return previous;
         [player.square, target.square] = [target.square, player.square];
         state.proactive = true;
         player.skills[3]--;
         reveal(state, 'skill', 3, '與 ' + target.name + ' 交換位置');
         record(state, player, '位置交換 ↔ ' + target.name);
         record(state, target, '與 ' + player.name + ' 交換位置', false);
+        state.swapLanding = { player: player.id, next: target.id };
+        resolveLanding(state, player, random);
         break;
       }
       case 'move':
@@ -326,13 +345,13 @@
           record(state, player, '使用逃離禁閉');
         } else {
           record(state, player, '🔒 停一回合');
-          finish(state);
+          finish(state, random);
         }
         break;
       case 'material':
         if (phase !== 'chooseMaterial' || !whole(index, 0, 2)) return previous;
         gainMaterial(state, player, index);
-        offerRegularTrade(state, player);
+        offerRegularTrade(state, player, random);
         break;
       case 'protect':
         if (phase !== 'protect') return previous;
@@ -343,7 +362,7 @@
         } else {
           loseMaterial(state, player, state.pending);
         }
-        offerRegularTrade(state, player);
+        offerRegularTrade(state, player, random);
         break;
       case 'replace':
         if (phase !== 'replace') return previous;
@@ -358,7 +377,7 @@
           else reveal(state, 'gainSkill', state.pending);
           record(state, player, skills[index][0] + ' → ' + skills[state.pending][0]);
         }
-        offerRegularTrade(state, player);
+        offerRegularTrade(state, player, random);
         break;
       case 'trade': {
         if (phase !== 'trade' && phase !== 'station') return previous;
@@ -369,8 +388,8 @@
           gainMaterial(state, player, index, false);
           record(state, player, cost + ' ' + materials[action.from][0] + ' → 1 ' + materials[index][0]);
         }
-        if (phase === 'station') offerRegularTrade(state, player);
-        else finish(state);
+        if (phase === 'station') offerRegularTrade(state, player, random);
+        else finish(state, random);
         break;
       }
       case 'next': {
@@ -427,7 +446,7 @@
     const players = state.players.map(({ id, name, square, steps, materials, jailed, place }) =>
       ({ id, name, square, steps, materials, jailed, place }));
     const ranks = phase === 'ended' ? rankings(state).map(player => player.id) : [];
-    return { round, active, phase, paused, notice, winners, turnEvents, reveals, players, ranks };
+    return { round, active, phase, paused, notice, winners, turnEvents, reveals, players, ranks, landing: state.swapLanding?.player };
   }
 
   const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, targets, rankings, nextPlayer, canEnd, publicView };
