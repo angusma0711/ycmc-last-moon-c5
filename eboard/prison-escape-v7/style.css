@@ -451,3 +451,30 @@ body.public {
 .version-option > span:last-child { color: var(--muted); }
 .version-normal { border-color: #477d71; background: #fff; }
 .version-normal:hover { background: #f1fbf6; }
+
+.version-evil, body.evil .topbar {
+  background: linear-gradient(125deg,#241830,#46304d);
+  color: #fff4dc;
+  border-color: #aa7998;
+}
+.version-evil > span:last-child, .evil .brand small { color: #f1c6b0; }
+.version-evil:hover { background: #462c48; }
+body.evil {
+  background: linear-gradient(135deg,#291a32eb,#402a40e8), url("prison-cartoon.jpg") center / cover fixed;
+}
+.evil .board {
+  border: 3px solid #aa798c;
+  background: #34283c;
+  box-shadow: 0 8px 25px #160e18;
+}
+.evil .center-controls > .card { background: #fff7eb; border: 2px solid #b77e84; }
+.evil .tile { background: #eee5e8; border-color: #a48b9d; }
+.evil .tile.jail, .evil .tile.post { background: #f5cbbb; }
+.evil .tile.active-tile { outline-color: #693262; }
+.evil .tile.raided { background: #ffd1bb; border: 3px dashed #972e39; }
+.evil .event-card { background: #fde3d3; border-color: #984953; }
+.evil .goal { background: #fff5e9; border-radius: .5rem; padding: .15rem; }
+
+.evil .evil-brief { margin: .45rem 0 .7rem; color: #633449; line-height: 1.5; }
+.evil .setup h2, .evil .turn h2 { border-inline-start: .3rem solid #995269; padding-inline-start: .5rem; }
+.evil .board-panel > .legend { background: #f1e6eb; }

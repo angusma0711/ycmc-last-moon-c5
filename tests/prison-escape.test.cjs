@@ -263,3 +263,64 @@ test('swap resolves both landings and assigns interactive choices to each moved 
   assert.deepEqual(game.publicView(state).landings.map(({ player, square, movement }) => [player, square, movement]),
     [[0, 7, 7], [1, 20, -7]]);
 });
+
+test('Evil raid samples distinct squares including zero, and jails all eligible occupants once', () => {
+  for (let count = 0; count <= 9; count++) {
+    let state = game.start(['甲','乙','丙','丁'], 'evil');
+    state.players[0].square = 6;
+    state.players[1].square = 7;
+    state.players[1].jailed = 11;
+    state.players[2].protected = true;
+    state.players[3].place = 1;
+    state.deck = [8];
+    let first = true;
+    state = move(state, 1, () => {
+      if (!first) return 0;
+      first = false;
+      return (count + .5) / 10;
+    });
+    const squares = state.reveals[0].squares;
+    assert.equal(new Set(squares).size, count);
+    assert.equal(squares.length, count);
+    assert.deepEqual(state.players.map(p => p.jailed),
+      [Number(count >= 7), 11 + Number(count >= 7), 0, 0]);
+    assert.equal(game.publicView(state).mode, 'evil');
+  }
+});
+
+test('Evil nearby lockdown wraps and each jail action serves exactly one term', () => {
+  let state = game.start(['甲','乙','丙','丁'], 'evil');
+  state.players[0].square = 18;
+  state.players[1].square = 2;
+  state.players[1].jailed = 3;
+  state.players[2].square = 3;
+  state.players[3].protected = true;
+  state.deck = [9];
+  state = move(state, 1);
+  assert.equal(state.phase, 'nearby');
+  assert.deepEqual(game.nearby(state).map(p => p.id), [1]);
+  assert.equal(act(state, 'nearby', { index: 2 }), state);
+  state = act(state, 'nearby', { index: 1 });
+  state = act(state, 'next');
+  current(state).materials[0] = 1;
+  current(state).skills[1] = 1;
+  for (const [type, options, remaining] of [
+    ['bail', { index: 0 }, 3], ['jail', { use: true }, 2], ['jail', {}, 1], ['jail', {}, 0],
+  ]) {
+    state.phase = 'jail';
+    state = act(state, type, options);
+    assert.equal(current(state).jailed, remaining);
+    assert.equal(current(state).protected, remaining === 0);
+    assert.equal(state.phase, type === 'bail' || options.use ? 'roll' : 'next');
+  }
+});
+
+test('Evil requires twenty steps and two of each distinct material', () => {
+  for (const [steps, materials, win] of [[19,[2,2,2],false],[20,[3,2,1],false],[20,[2,2,2],true]]) {
+    let state = game.start(['甲','乙'], 'evil');
+    Object.assign(current(state), { steps, materials });
+    state.phase = 'trade';
+    state = act(state, 'trade');
+    assert.equal(Boolean(current(state).place), win);
+  }
+});

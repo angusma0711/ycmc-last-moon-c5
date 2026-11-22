@@ -102,7 +102,7 @@ window.PrisonFirebase = (() => {
     let state;
     let undo;
     if (action.type === 'start') {
-      state = window.PrisonGame.start(action.names);
+      state = window.PrisonGame.start(action.names, action.mode);
       undo = null;
     } else if (action.type === 'undo' && saved.undo) {
       state = saved.undo;

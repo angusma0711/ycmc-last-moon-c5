@@ -15,7 +15,13 @@ let revision = -1;
 let observedRevision = -1;
 let pair = null;
 let pairTimer = null;
-const saveKey = 'ycmc-prison-escape-v7';
+const evil = params.get('mode') === 'evil';
+const saveKey = 'ycmc-prison-escape-v7' + (evil ? '-evil' : '');
+if (evil) {
+  document.body.classList.add('evil');
+  document.title = '監獄風雲 · Evil 版';
+  document.querySelector('.brand small').textContent = 'Evil 版';
+}
 const boardKey = saveKey + '-public';
 const palette = ['#ffd172','#7ce2e4','#ffa2b9','#b8e684','#cbb3ff','#ffac80',
   '#8abfff','#f9a2ea','#64e3b3','#d8db8b','#e2e8f1'];
@@ -112,9 +118,11 @@ function renderBoard(view) {
   const winner = view?.winners.length ? players[view.winners[0]] : null;
   const banner = winner ? '<span class="winner">🏆 ' + name(winner) + '</span>' : '';
   $('board-status').innerHTML = banner +
-    '<div class="goal" aria-label="各收集一種物資，累計前進 20 格">' +
-    game.materials.map(([label, symbol]) => '<span title="' + label + '">' + icon(symbol) + '</span>').join('') +
+    '<div class="goal" aria-label="每種物資收集' + (evil ? '兩件' : '一件') + '，累計前進 20 格">' +
+    game.materials.map(([label, symbol]) => '<span title="' + label + '">' + icon(symbol) + (evil ? '×2' : '') + '</span>').join('') +
     '<b>＋</b><span title="累計前進 20 格">' + icon('👣') + '<strong>20</strong></span></div>';
+  const effects = shownLanding ? (movingSquare === shownLanding.square ? shownLanding.cards : []) : view?.reveals;
+  const raidSquares = effects?.findLast(card => card.squares)?.squares ?? [];
   $('tiles').innerHTML = game.board.map((type, index) => {
       const [row, column] = coordinates(index);
       const [label] = game.tiles[type];
@@ -122,7 +130,7 @@ function renderBoard(view) {
       const crowded = here.length > 6 ? ' crowded' : '';
       const occupied = here.length ? ' occupied' : '';
       const highlight = (shownLanding ? movingSquare : active?.square) === index + 1 ? ' active-tile' : '';
-      return '<div class="tile ' + type + crowded + occupied + highlight + '" style="grid-area:' + row + '/' + column +
+      return '<div class="tile ' + type + crowded + occupied + highlight + (raidSquares.includes(index + 1) ? ' raided' : '') + '" style="grid-area:' + row + '/' + column +
         '" title="' + (index + 1) + ' · ' + label + '"><span class="tile-number">' + (index + 1) + '</span>' +
         '<span class="tile-type" role="img" aria-label="' + label + '">' + imageIcon(type) + '</span>' +
         '<div class="pawns">' + here.map(player => '<span data-pawn="' + player.id + '">' +
@@ -135,7 +143,8 @@ function renderBoard(view) {
 function renderSetup() {
   const countOptions = Array.from({ length: 10 }, (_, index) => index + 2).map(value =>
     '<option value="' + value + '"' + (value === count ? ' selected' : '') + '>' + value + ' 人</option>').join('');
-  $('panel').innerHTML = '<section class="card setup"><h2>開新局</h2><form id="setup-form">' +
+  $('panel').innerHTML = '<section class="card setup"><h2>' + (evil ? 'Evil 版 · 開新局' : '開新局') + '</h2>' +
+    (evil ? '<p class="evil-brief">前進 20 格 · 三種物資各兩件<br>全盤隨機抽查 · 禁閉可累積</p>' : '') + '<form id="setup-form">' +
     '<label class="count-label" for="player-count">玩家人數</label><select id="player-count">' + countOptions +
     '</select><div class="name-list">' + Array.from({ length: count }, (_, id) =>
       '<label>' + token({ id }) + '<input aria-label="玩家 ' + (id + 1) + ' 名字" maxlength="20" placeholder="玩家' +
@@ -169,6 +178,9 @@ function turnControls(player, next) {
   const { phase, proactive, pending } = state;
   if (state.paused) return '<h3>已暫停</h3>' + button('▶　繼續', 'pause', '', 'primary');
   const arrestChoices = () => game.targets(state).map(p => choice(token(p) + ' ' + name(p), 'arrest', p.id)).join('');
+  if (phase === 'nearby') return '<h3>封鎖前方對手</h3><div class="choices">' +
+    game.nearby(state).map(p => choice(token(p) + ' ' + name(p), 'nearby', p.id)).join('') +
+    '</div>' + choice('略過', 'nearby', -1, 'quiet');
   if (phase === 'arrestOffer') return '<h3>交一把鑰匙拘捕誰？</h3><div class="choices">' + arrestChoices() +
     '</div>' + choice('保留鑰匙', 'arrest', -1, 'quiet');
   if (phase === 'roll') {
@@ -184,7 +196,7 @@ function turnControls(player, next) {
     return (!proactive ? '<div class="choices">' + diceSkillChoices(player) + '</div>' : '') +
       button('前進', 'move', '', 'primary');
   }
-  if (phase === 'jail') return '<h3>🔒 禁閉</h3>' +
+  if (phase === 'jail') return '<h3>🔒 禁閉' + (evil ? ' ×' + player.jailed : '') + '</h3>' +
     (player.skills[1] ? button('🔓　逃離禁閉', 'jail', 'data-use="true"', 'primary') : '') +
     '<div class="choices">' + game.materials.map(([label, symbol], i) => player.materials[i] ? choice(icon(symbol) + ' 交' + label + '保釋', 'bail', i) : '').join('') + '</div>' +
     button('停一回合', 'jail', '', player.skills[1] ? 'quiet' : 'primary');
@@ -221,11 +233,11 @@ function turnCards(view) {
       return '<article class="reveal-card resource-card">' + icon(symbol) +
         '<div><small>獲得物資' + recipient + '</small><strong>' + title + '</strong></div><b class="gain-quantity">＋1</b></article>';
     }
-    const event = card.kind === 'event';
-    const eventImages = [0, 1, 2, 5, 4, 5, 6, 6];
+    const event = card.kind === 'event' || card.kind === 'nearbyResult';
+    const eventImages = [0, 1, 2, 5, 4, 5, 6, 6, 5, 4];
     const image = event ? eventImages[card.index] : card.index === 4 ? 5 : card.index + 8;
     const title = event ? game.events[card.index] : game.skills[card.index][0];
-    const captions = { arrest: '哨站拘捕', event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
+    const captions = { nearbyResult: '封鎖結果', arrest: '哨站拘捕', event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
     const caption = captions[card.kind];
     const detail = card.detail ?? (event ? game.eventEffects[card.index] : game.skills[card.index][2]);
     return '<article class="reveal-card ' + (event ? 'event-card' : 'skill-card') + '">' +
@@ -345,6 +357,8 @@ function renderPanel(view) {
     '</div><h2>' + token(player) + ' ' + name(player) + '</h2>' +
     '<div class="turn-feed" aria-live="polite">' + turnCards({ ...view, reveals }) +
     (view.notice && !view.reveals?.length ? '<p class="notice">' + escapeHTML(view.notice) + '</p>' : '') + '</div>' +
+    (publicMode && view.phase === 'nearby' ? '<p>選擇前方 1–3 格的對手</p>' : '') +
+    (publicMode && evil && view.phase === 'jail' ? '<p>待處理禁閉 ×' + player.jailed + '</p>' : '') +
     (publicMode && view.phase === 'arrestOffer' ? '<p>交鑰匙拘捕對手，或保留鑰匙</p>' : '') +
     (!publicMode ? '<div class="turn-actions">' + turnControls(player, next) + '</div>' : '') + '</section>';
 }
@@ -362,7 +376,7 @@ function renderInventory(view) {
     '<th scope="col" title="技能總數">技能</th><th scope="col">👣 進度</th></tr></thead><tbody>' +
     view.players.map(p => '<tr' + (current === p ? ' class="selected"' : '') +
       '><th scope="row">' + choice(token(p) + ' ' + name(p), 'select', p.id, 'row-select') +
-      (p.protected ? ' <span title="出獄保護">🛡</span>' : '') + (p.jailed ? ' <span title="禁閉">🔒</span>' : '') + (p.place ? ' <span title="第 ' + p.place + ' 名">🏅</span>' : '') +
+      (p.protected ? ' <span title="出獄保護">🛡</span>' : '') + (p.jailed ? ' <span title="禁閉">🔒' + (evil ? '×' + p.jailed : '') + '</span>' : '') + (p.place ? ' <span title="第 ' + p.place + ' 名">🏅</span>' : '') +
       '</th><td>' + p.square + '</td>' + [...p.materials, ...p.skills].map(quantity =>
         '<td class="' + (quantity ? 'quantity' : 'zero') + '">' + quantity + '</td>').join('') +
       '<td>' + game.total(p.skills) + '/2</td><td><div class="progress"><progress aria-label="前進格數" max="20" value="' +
@@ -408,7 +422,7 @@ function render() {
   const view = publicMode ? snapshot : setup ? null : state;
   document.body.classList.toggle('public', publicMode);
   document.body.classList.toggle('remote-host', remoteHost);
-  const screen = remoteHost ? cloud.url('board', hostId) : '?board';
+  const screen = remoteHost ? cloud.url('board', hostId) : evil ? '?board&mode=evil' : '?board';
   $('tools').innerHTML = publicMode || awaitingHost ? '' : '<a class="button" href="./">選版首頁</a><a class="button" href="' + escapeHTML(screen) +
     '" target="_blank" rel="noopener"><span aria-hidden="true">▣</span>　開啟大屏</a>' +
     (!remoteHost ? button('⌗　手機主持', 'pair') : '') +
@@ -437,8 +451,9 @@ function openPlayerDialog(edit) {
       numeric('累計前進', 'steps', player.steps, 0, 100000) +
       game.materials.map(([label, symbol], i) => numeric(icon(symbol) + label, 'm' + i, player.materials[i], 0, 1000)).join('') +
       game.skills.map(([label, symbol], i) => numeric(icon(symbol) + label, 's' + i, player.skills[i], 0, 2)).join('') +
-      '</div><label class="checkbox"><input type="checkbox" name="jailed"' + (player.jailed ? ' checked' : '') +
-      '>　下回合禁閉</label><p id="edit-error" role="alert"></p><button type="submit" class="primary">儲存修正</button></form>' :
+      '</div>' + (evil ? numeric('待處理禁閉', 'terms', Number(player.jailed), 0, Number.MAX_SAFE_INTEGER) :
+      '<label class="checkbox"><input type="checkbox" name="jailed"' + (player.jailed ? ' checked' : '') +
+      '>　下回合禁閉</label>') + '<p id="edit-error" role="alert"></p><button type="submit" class="primary">儲存修正</button></form>' :
       '<ol class="history">' + (player.log.length ? player.log.slice().reverse().map(entry =>
         '<li><small>第 ' + entry.round + ' 輪</small> ' + escapeHTML(entry.message) + '</li>').join('') :
         '<li>尚無紀錄</li>') + '</ol>');
@@ -643,10 +658,10 @@ if (publicMode && roomId) {
       if (state && !confirm('開始新局並清除舊局？')) return;
       const roster = Array.from({ length: count }, (_, i) => names[i] ?? '');
       if (remoteHost) {
-        await remoteAction({ type: 'start', names: roster });
+        await remoteAction({ type: 'start', names: roster, mode: evil ? 'evil' : 'normal' });
         return;
       }
-      state = game.start(roster);
+      state = game.start(roster, evil ? 'evil' : 'normal');
       undo = null;
       selected = 0;
       tradeFrom = null;
@@ -657,7 +672,7 @@ if (publicMode && roomId) {
     if (event.target.id === 'edit-form') {
       const form = new FormData(event.target);
       const data = {
-        square: Number(form.get('square')), steps: Number(form.get('steps')), jailed: form.has('jailed'),
+        square: Number(form.get('square')), steps: Number(form.get('steps')), jailed: evil ? Number(form.get('terms')) : form.has('jailed'),
         materials: game.materials.map((_, i) => Number(form.get('m' + i))),
         skills: game.skills.map((_, i) => Number(form.get('s' + i))),
       };
@@ -679,7 +694,7 @@ if (publicMode && roomId) {
         connectHost();
         break;
       case 'rules':
-        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul><li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li><li>因技能或事件移到新格時，觸發新格效果。交換位置時，兩人依序結算。</li></ul>' + button('關閉', 'close');
+        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul>' + (evil ? '<li>隨機封鎖抽查 0–9 格，格上所有可被拘捕的玩家各加一次禁閉。</li><li>就地封鎖可拘捕順時針前方 1–3 格的一名對手。</li><li>禁閉可無限累積，每回合處理一次，最後一次處理完才獲出獄保護。</li><li>累計前進 20 格，鑰匙、路線圖和通行證各至少兩件即可逃出。</li>' : '') + '<li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li><li>因技能或事件移到新格時，觸發新格效果。交換位置時，兩人依序結算。</li></ul>' + button('關閉', 'close');
         $('dialog').showModal();
         break;
       case 'new':

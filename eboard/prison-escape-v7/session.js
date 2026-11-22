@@ -32,6 +32,7 @@ window.PrisonRooms = (() => {
       link.searchParams.set('board', '');
       link.searchParams.set('room', id);
     } else link.searchParams.set('host', id);
+    if (new URLSearchParams(location.search).get('mode') === 'evil') link.searchParams.set('mode', 'evil');
     if (key) link.hash = key;
     return link.href;
   }
