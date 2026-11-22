@@ -500,3 +500,6 @@ body.evil {
 }
 .public .tile.crowded:has(.jailed-token) .pawns { gap: 1px; }
 .public .tile.crowded .token.jailed-token { font-size: clamp(.32rem, 1.38cqw, .73rem); }
+
+.jail-announcement > p { font-size: clamp(1rem, 3.6cqw, 1.65rem); }
+.jail-announcement > p b { font-variant-numeric: tabular-nums; }

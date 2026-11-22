@@ -113,7 +113,7 @@ function publicPositions(view) {
   for (const landing of landingQueue.slice().reverse()) {
     if (landing.movement) positions.set(landing.player.id, offsetSquare(landing.square, -landing.movement));
   }
-  if (shownLanding) positions.set(shownLanding.player.id, movingSquare);
+  if (shownLanding && !shownLanding.status) positions.set(shownLanding.player.id, movingSquare);
   return positions;
 }
 
@@ -128,7 +128,7 @@ function renderBoard(view) {
     '<div class="goal" aria-label="每種物資收集' + (evil ? '兩件' : '一件') + '，累計前進 20 格">' +
     game.materials.map(([label, symbol]) => '<span title="' + label + '">' + icon(symbol) + (evil ? '×2' : '') + '</span>').join('') +
     '<b>＋</b><span title="累計前進 20 格">' + icon('👣') + '<strong>20</strong></span></div>';
-  const effects = shownLanding ? (movingSquare === shownLanding.square ? shownLanding.cards : []) : view?.reveals;
+  const effects = shownLanding ? (!shownLanding.status && movingSquare === shownLanding.square ? shownLanding.cards : []) : view?.reveals;
   const raidSquares = effects?.findLast(card => card.squares)?.squares ?? [];
   $('tiles').innerHTML = game.board.map((type, index) => {
       const [row, column] = coordinates(index);
@@ -136,7 +136,7 @@ function renderBoard(view) {
       const here = players.filter(player => player.square === index + 1);
       const crowded = here.length > 6 ? ' crowded' : '';
       const occupied = here.length ? ' occupied' : '';
-      const highlight = (shownLanding ? movingSquare : active?.square) === index + 1 ? ' active-tile' : '';
+      const highlight = (shownLanding && !shownLanding.status ? movingSquare : active?.square) === index + 1 ? ' active-tile' : '';
       return '<div class="tile ' + type + crowded + occupied + highlight + (raidSquares.includes(index + 1) ? ' raided' : '') + '" style="grid-area:' + row + '/' + column +
         '" title="' + (index + 1) + ' · ' + label + '"><span class="tile-number">' + (index + 1) + '</span>' +
         '<span class="tile-type" role="img" aria-label="' + label + '">' + imageIcon(type) + '</span>' +
@@ -278,7 +278,10 @@ function advanceLanding() {
 
 function playNextLanding() {
   shownLanding = landingQueue.shift() ?? null;
-  if (shownLanding) {
+  if (shownLanding?.status) {
+    landingTimer = setTimeout(playNextLanding, 2000);
+    paintPublic();
+  } else if (shownLanding) {
     movingSquare = offsetSquare(shownLanding.square, -(shownLanding.movement ?? 0));
     advanceLanding();
   } else {
@@ -288,7 +291,14 @@ function playNextLanding() {
 }
 
 function updatePublicPlayback(view) {
-  const landings = view?.landings?.filter(landing => landing.play || landing.movement) ?? [];
+  const landings = [];
+  const moves = view?.landings ?? [];
+  const jailChanges = view?.jailChanges ?? [];
+  for (let i = 0; i <= moves.length; i++) {
+    const move = moves[i - 1];
+    if (move && (move.play || move.movement)) landings.push(move);
+    landings.push(...jailChanges.filter(change => change.after === i));
+  }
   const turn = view ? { round: view.round, active: view.active } : null;
   const sameRound = turn && observedTurn && turn.round === observedTurn.round;
   const sameTurn = sameRound && turn.active === observedTurn.active;
@@ -309,7 +319,7 @@ function updatePublicPlayback(view) {
     landingQueue.push({
       ...landing,
       player: view.players[landing.player],
-      cards: view.reveals.slice(landing.from, landing.to).map(({ player, ...card }) => card),
+      cards: landing.status ? [] : view.reveals.slice(landing.from, landing.to).map(({ player, ...card }) => card),
     });
   }
   observedTurn = turn;
@@ -331,6 +341,13 @@ function renderLanding({ player, square, cards, detail }) {
 function renderPanel(view) {
   if (publicMode && shownLanding) {
     const player = shownLanding.player;
+    if (shownLanding.status) {
+      $('panel').innerHTML = '<section class="card landing-playback jail-announcement" aria-live="polite">' +
+        '<h2>' + token(player) + ' ' + name(player) + '</h2><div class="landing-tile">' +
+        imageIcon('jail') + '<strong>' + shownLanding.status + '</strong></div><p>剩餘禁閉 <b>' +
+        shownLanding.terms + '</b> 次</p></section>';
+      return;
+    }
     $('panel').innerHTML = movingSquare === shownLanding.square ? renderLanding(shownLanding) :
       '<section class="card landing-playback"><h2>' + token(player) + ' ' + name(player) +
       '</h2><p>移動中</p></section>';

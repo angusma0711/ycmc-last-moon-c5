@@ -112,12 +112,26 @@
   }
 
   function jail(state, player) {
-    if (!player.protected) player.jailed = state.mode === 'evil' ? Number(player.jailed) + 1 : true;
+    if (player.protected) return;
+    const before = Number(player.jailed);
+    player.jailed = state.mode === 'evil' ? before + 1 : true;
+    recordJailChange(state, player, before);
+  }
+
+  function recordJailChange(state, player, before) {
+    const terms = Number(player.jailed);
+    if (terms === before) return;
+    (state.jailChanges ??= []).push({
+      after: state.landings?.length ?? 0, player: player.id, terms,
+      status: terms > before ? '入獄' : terms === 0 ? '出獄' : '刑期減少',
+    });
   }
 
   function serve(state, player) {
+    const before = Number(player.jailed);
     player.jailed = state.mode === 'evil' ? Number(player.jailed) - 1 : false;
     player.protected = !player.jailed;
+    recordJailChange(state, player, before);
   }
 
   function raid(state, random) {
@@ -298,6 +312,7 @@
     state.turnEvents = [];
     state.reveals = [];
     state.landings = [];
+    state.jailChanges = [];
     state.phase = state.players[active].jailed ? 'jail' : 'roll';
     state.notice = state.phase === 'jail' ? '🔒 本回合禁閉' : '';
   }
@@ -504,7 +519,9 @@
           || data.skills.length !== 5 || !data.skills.every(n => whole(n, 0, 2)) || total(data.skills) > 2) return previous;
         const before = target.square + '格／' + target.steps + '步／物資 ' + target.materials.join('/') +
           '／技能 ' + target.skills.join('/') + '／禁閉 ' + Number(target.jailed);
+        const oldTerms = Number(target.jailed);
         Object.assign(target, data);
+        recordJailChange(state, target, oldTerms);
         if (state.mode === 'evil' && target.jailed) target.protected = false;
         const after = target.square + '格／' + target.steps + '步／物資 ' + target.materials.join('/') +
           '／技能 ' + target.skills.join('/') + '／禁閉 ' + Number(target.jailed);
@@ -535,7 +552,7 @@
       player: state.swapLanding.next,
       square: landings.find(landing => landing.player === active)?.square ?? players[state.swapLanding.next].square,
     };
-    return { mode: state.mode, round, active, phase, paused, notice, winners, turnEvents, reveals, landings, players, ranks,
+    return { mode: state.mode, jailChanges: state.jailChanges ?? [], round, active, phase, paused, notice, winners, turnEvents, reveals, landings, players, ranks,
       landing: state.swapLanding?.player, waitingSwap };
 
   }
