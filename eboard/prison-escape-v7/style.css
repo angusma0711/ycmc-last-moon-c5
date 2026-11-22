@@ -439,3 +439,15 @@ body.public {
 .landing-tile > .image-icon { width: clamp(2rem, 9cqw, 4rem); height: auto; aspect-ratio: 1; }
 .landing-tile > strong { font-size: clamp(.9rem, 3cqw, 1.4rem); }
 .landing-playback .turn-cards { text-align: start; }
+
+.version-home { display: grid; place-items: center; min-height: 100dvh; padding: 1.25rem; }
+.version-picker { width: min(100%, 45rem); }
+.version-picker h1 { margin-bottom: 1rem; font-size: clamp(1.6rem, 5vw, 2.75rem); }
+.version-picker h1 small { display: block; font-size: .48em; }
+.version-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.6rem, 3vw, 1.2rem); }
+.version-option { display: grid; justify-items: start; gap: .65rem; color: inherit; text-decoration: none; }
+.version-option .image-icon { width: clamp(3rem, 10vw, 6rem); height: auto; aspect-ratio: 1; }
+.version-option strong { font-size: clamp(1.05rem, 4vw, 1.6rem); }
+.version-option > span:last-child { color: var(--muted); }
+.version-normal { border-color: #477d71; background: #fff; }
+.version-normal:hover { background: #f1fbf6; }

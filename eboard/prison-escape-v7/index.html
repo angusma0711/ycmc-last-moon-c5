@@ -3,42 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e6faf7">
-  <title>監獄風雲：逃獄大作戰 V7</title>
-  <link rel="stylesheet" href="style.css?v=landing-playback">
-  <script defer src="game.js?v=landing-playback"></script>
-  <script defer src="vendor/qrcode.js"></script>
-  <script defer src="firebase-config.js"></script>
-  <script defer src="firebase-session.js"></script>
-  <script defer src="session.js"></script>
-  <script defer src="app.js?v=landing-playback"></script>
+  <title>監獄風雲｜選擇版本</title>
+  <link rel="stylesheet" href="style.css?v=step-playback">
+  <script>
+    const query = new URLSearchParams(location.search);
+    if (query.has('board') || query.has('host')) {
+      location.replace('play.html' + location.search + location.hash);
+    }
+  </script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand"><span aria-hidden="true">⚿</span><h1>監獄風雲 <small>逃獄大作戰</small></h1></div>
-    <nav id="tools" aria-label="主持工具"></nav>
-  </header>
-  <button id="fullscreen" type="button" hidden>
-    <span aria-hidden="true">⛶</span> 全螢幕
-  </button>
-  <p id="fullscreen-status" class="connection" role="status" hidden></p>
-  <p id="connection" class="connection" role="status" hidden></p>
-  <main class="layout">
-    <section class="board-panel" aria-label="遊戲棋盤">
-      <div id="board" class="board">
-        <div class="board-art">
-          <div id="board-status" class="board-status"></div>
-          <div id="panel" class="center-controls" aria-label="回合操作"></div>
-        </div>
-        <div id="tiles"></div>
-      </div>
-      <div id="legend" class="legend"></div>
-    </section>
-    <details id="inventory" class="inventory card" hidden>
-      <summary>玩家物資</summary>
-      <div id="inventory-body"></div>
-    </details>
+<body class="version-home">
+  <main class="version-picker">
+    <h1>監獄風雲 <small>逃獄大作戰</small></h1>
+    <div class="version-options">
+      <a class="card version-option version-normal" href="play.html">
+        <span class="image-icon image-start" aria-hidden="true"></span>
+        <strong>Normal 版</strong>
+        <span>開始遊戲 →</span>
+      </a>
+      <section class="card version-option">
+        <span class="image-icon image-jail" aria-hidden="true"></span>
+        <strong>Evil 版</strong>
+        <span>未開放</span>
+      </section>
+    </div>
   </main>
-  <dialog id="dialog"></dialog>
 </body>
 </html>

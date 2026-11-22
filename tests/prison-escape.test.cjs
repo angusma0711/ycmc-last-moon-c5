@@ -129,8 +129,8 @@ test('events chain, draw without replacement, and backwards movement grants no p
   assert.deepEqual(game.publicView(state).reveals, [{ kind: 'event', index: 2, detail: undefined }]);
   assert.deepEqual(state.deck, [1]);
   assert.deepEqual(game.publicView(state).landings, [
-    { player: 0, square: 19, from: 0, play: true, to: 1 },
-    { player: 0, square: 1, from: 1, play: true, to: 1 },
+    { player: 0, square: 19, from: 0, play: true, movement: 2, to: 1 },
+    { player: 0, square: 1, from: 1, play: true, movement: 2, to: 1 },
   ]);
   state.active = 1;
   state.phase = 'roll';
@@ -139,6 +139,7 @@ test('events chain, draw without replacement, and backwards movement grants no p
   state = move(state, 2);
   assert.equal(current(state).square, 5);
   assert.equal(current(state).steps, 2);
+  assert.equal(state.landings.at(-1).movement, -2);
   assert.equal(current(state).jailed, true);
   assert.equal(state.deck.length, 0);
   const drawn = [];
@@ -245,6 +246,7 @@ test('swap resolves both landings and assigns interactive choices to each moved 
   state = act(state, 'swap', { index: 1 });
   assert.equal(state.phase, 'chooseMaterial');
   assert.equal(game.publicView(state).landing, 0);
+  assert.deepEqual(game.publicView(state).waitingSwap, { player: 1, square: 7 });
   assert.equal(act(state, 'roll'), state);
   state = act(JSON.parse(JSON.stringify(state)), 'material', { index: 1 });
   assert.equal(state.phase, 'station');
@@ -258,6 +260,6 @@ test('swap resolves both landings and assigns interactive choices to each moved 
   assert.equal(game.publicView(state).landing, undefined);
   assert(state.proactive);
   assert.equal(state.active, 0);
-  assert.deepEqual(game.publicView(state).landings.map(({ player, square, play }) => [player, square, play]),
-    [[0, 7, true], [1, 20, true]]);
+  assert.deepEqual(game.publicView(state).landings.map(({ player, square, movement }) => [player, square, movement]),
+    [[0, 7, 7], [1, 20, -7]]);
 });

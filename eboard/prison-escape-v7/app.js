@@ -49,6 +49,7 @@ let { state = null, undo = null } = publicMode || remoteHost ? {} : read(saveKey
 let snapshot = publicMode && !roomId ? read(boardKey) : null;
 const landingQueue = [];
 let shownLanding = null;
+let movingSquare;
 let landingTimer;
 let observedTurn = null;
 let observedLandings = [];
@@ -88,8 +89,25 @@ function coordinates(index) {
   return [21 - index, 1];
 }
 
+function offsetSquare(square, distance) {
+  return (square - 1 + distance + game.board.length) % game.board.length + 1;
+}
+
+function publicPositions(view) {
+  const positions = new Map();
+  const waiting = view?.waitingSwap;
+  if (waiting) positions.set(waiting.player, waiting.square);
+  for (const landing of landingQueue.slice().reverse()) {
+    if (landing.movement) positions.set(landing.player.id, offsetSquare(landing.square, -landing.movement));
+  }
+  if (shownLanding) positions.set(shownLanding.player.id, movingSquare);
+  return positions;
+}
+
 function renderBoard(view) {
-  const players = view?.players ?? [];
+  const positions = publicMode ? publicPositions(view) : new Map();
+  const players = (view?.players ?? []).map(player =>
+    positions.has(player.id) ? { ...player, square: positions.get(player.id) } : player);
   const active = view && view.phase !== 'ended' ? players[view.landing ?? view.swapLanding?.player ?? view.active] : null;
   const winner = view?.winners.length ? players[view.winners[0]] : null;
   const banner = winner ? '<span class="winner">🏆 ' + name(winner) + '</span>' : '';
@@ -103,7 +121,7 @@ function renderBoard(view) {
       const here = players.filter(player => player.square === index + 1);
       const crowded = here.length > 6 ? ' crowded' : '';
       const occupied = here.length ? ' occupied' : '';
-      const highlight = (shownLanding?.square ?? active?.square) === index + 1 ? ' active-tile' : '';
+      const highlight = (shownLanding ? movingSquare : active?.square) === index + 1 ? ' active-tile' : '';
       return '<div class="tile ' + type + crowded + occupied + highlight + '" style="grid-area:' + row + '/' + column +
         '" title="' + (index + 1) + ' · ' + label + '"><span class="tile-number">' + (index + 1) + '</span>' +
         '<span class="tile-type" role="img" aria-label="' + label + '">' + imageIcon(type) + '</span>' +
@@ -222,14 +240,36 @@ function paintPublic() {
   renderBoard(snapshot);
 }
 
+function advanceLanding() {
+  if (movingSquare !== shownLanding.square) {
+    landingTimer = setTimeout(() => {
+      movingSquare = offsetSquare(movingSquare, Math.sign(shownLanding.movement));
+      advanceLanding();
+    }, 240);
+    paintPublic();
+    return;
+  }
+  if (shownLanding.play) {
+    landingTimer = setTimeout(playNextLanding, 2000);
+    paintPublic();
+  } else {
+    playNextLanding();
+  }
+}
+
 function playNextLanding() {
   shownLanding = landingQueue.shift() ?? null;
-  landingTimer = shownLanding ? setTimeout(playNextLanding, 2000) : undefined;
-  paintPublic();
+  if (shownLanding) {
+    movingSquare = offsetSquare(shownLanding.square, -(shownLanding.movement ?? 0));
+    advanceLanding();
+  } else {
+    landingTimer = undefined;
+    paintPublic();
+  }
 }
 
 function updatePublicPlayback(view) {
-  const landings = view?.landings?.filter(landing => landing.play) ?? [];
+  const landings = view?.landings?.filter(landing => landing.play || landing.movement) ?? [];
   const turn = view ? { round: view.round, active: view.active } : null;
   const sameRound = turn && observedTurn && turn.round === observedTurn.round;
   const sameTurn = sameRound && turn.active === observedTurn.active;
@@ -271,7 +311,10 @@ function renderLanding({ player, square, cards, detail }) {
 
 function renderPanel(view) {
   if (publicMode && shownLanding) {
-    $('panel').innerHTML = renderLanding(shownLanding);
+    const player = shownLanding.player;
+    $('panel').innerHTML = movingSquare === shownLanding.square ? renderLanding(shownLanding) :
+      '<section class="card landing-playback"><h2>' + token(player) + ' ' + name(player) +
+      '</h2><p>移動中</p></section>';
     return;
   }
   if (awaitingHost) {
@@ -366,7 +409,7 @@ function render() {
   document.body.classList.toggle('public', publicMode);
   document.body.classList.toggle('remote-host', remoteHost);
   const screen = remoteHost ? cloud.url('board', hostId) : '?board';
-  $('tools').innerHTML = publicMode || awaitingHost ? '' : '<a class="button" href="' + escapeHTML(screen) +
+  $('tools').innerHTML = publicMode || awaitingHost ? '' : '<a class="button" href="./">選版首頁</a><a class="button" href="' + escapeHTML(screen) +
     '" target="_blank" rel="noopener"><span aria-hidden="true">▣</span>　開啟大屏</a>' +
     (!remoteHost ? button('⌗　手機主持', 'pair') : '') +
     (state && !setup ? button(state.paused ? '繼續' : '暫停', 'pause', state.phase === 'ended' ? 'disabled' : '') +

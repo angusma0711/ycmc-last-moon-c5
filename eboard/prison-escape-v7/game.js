@@ -71,10 +71,10 @@
     checkWinner(state, state.players[landingPlayer(state)]);
     if (!state.swapLanding) return;
 
-    const { next } = state.swapLanding;
+    const { next, distance } = state.swapLanding;
     if (next !== undefined) {
       state.swapLanding = { player: next };
-      resolveLanding(state, state.players[next], random);
+      resolveLanding(state, state.players[next], random, 0, -distance);
     } else {
       delete state.swapLanding;
       if (!state.players[state.active].place) state.phase = 'roll';
@@ -124,24 +124,27 @@
     return false;
   }
 
-  function resolveLanding(state, player, random, depth = 0) {
-    if (depth >= 8) {
-      record(state, player, '連續事件已達上限');
-      offerRegularTrade(state, player, random);
-      return;
-    }
+  function resolveLanding(state, player, random, depth = 0, movement) {
     const landings = state.landings ??= [];
     if (depth) landings.at(-1).play = true;
     const landing = {
       player: player.id, square: player.square, from: state.reveals.length,
       play: Boolean(depth || state.swapLanding),
     };
+    if (movement) landing.movement = movement;
     landings.push(landing);
+    if (depth >= 8) {
+      landing.detail = '連續事件已達上限';
+      landing.to = landing.from;
+      record(state, player, landing.detail);
+      offerRegularTrade(state, player, random);
+      return;
+    }
     const distance = applyLanding(state, player, random, landing);
     landing.to = state.reveals.length;
     if (typeof distance === 'number') {
       move(state, player, distance);
-      resolveLanding(state, player, random, depth + 1);
+      resolveLanding(state, player, random, depth + 1, distance);
     } else if (!distance) {
       offerRegularTrade(state, player, random);
     }
@@ -231,8 +234,9 @@
   }
 
   function settleMove(state, player, random) {
-    move(state, player, state.die + state.bonus);
-    resolveLanding(state, player, random);
+    const distance = state.die + state.bonus;
+    move(state, player, distance);
+    resolveLanding(state, player, random, 0, distance);
   }
 
   function loseMaterial(state, player, index) {
@@ -333,14 +337,16 @@
       case 'swap': {
         const target = state.players[index];
         if (phase !== 'roll' || state.proactive || !player.skills[3] || !target || target === player || target.place || target.square === player.square) return previous;
+        const forward = (target.square - player.square + board.length) % board.length;
+        const distance = forward <= board.length / 2 ? forward : forward - board.length;
         [player.square, target.square] = [target.square, player.square];
         state.proactive = true;
         player.skills[3]--;
         reveal(state, 'skill', 3, '與 ' + target.name + ' 交換位置');
         record(state, player, '位置交換 ↔ ' + target.name);
         record(state, target, '與 ' + player.name + ' 交換位置', false);
-        state.swapLanding = { player: player.id, next: target.id };
-        resolveLanding(state, player, random);
+        state.swapLanding = { player: player.id, next: target.id, distance };
+        resolveLanding(state, player, random, 0, distance);
         break;
       }
       case 'move':
@@ -404,7 +410,7 @@
         if (phase !== 'trade' && phase !== 'station') return previous;
         const cost = phase === 'trade' ? 3 : 1;
         if (action.from !== undefined) {
-          if (!surplus(player, phase === 'trade' ? 3 : 2).includes(action.from) || !whole(index, 0, 2) || action.from === index) return previous;
+          if (!surplus(player, phase === 'trade' ? cost : 2).includes(action.from) || !whole(index, 0, 2) || action.from === index) return previous;
           player.materials[action.from] -= cost;
           gainMaterial(state, player, index, false);
           record(state, player, cost + ' ' + materials[action.from][0] + ' → 1 ' + materials[index][0]);
@@ -467,7 +473,13 @@
     const players = state.players.map(({ id, name, square, steps, materials, jailed, place }) =>
       ({ id, name, square, steps, materials, jailed, place }));
     const ranks = phase === 'ended' ? rankings(state).map(player => player.id) : [];
-    return { round, active, phase, paused, notice, winners, turnEvents, reveals, landings, players, ranks, landing: state.swapLanding?.player };
+    const waitingSwap = state.swapLanding?.next === undefined ? undefined : {
+      player: state.swapLanding.next,
+      square: landings.find(landing => landing.player === active)?.square ?? players[state.swapLanding.next].square,
+    };
+    return { round, active, phase, paused, notice, winners, turnEvents, reveals, landings, players, ranks,
+      landing: state.swapLanding?.player, waitingSwap };
+
   }
 
   const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, targets, rankings, nextPlayer, canEnd, publicView };
