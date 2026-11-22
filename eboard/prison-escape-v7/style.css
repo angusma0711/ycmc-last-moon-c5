@@ -13,7 +13,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(#f3f6efe6,#f3f6efe6) center / cover fixed, url("prison-cartoon.jpg") center top / cover no-repeat fixed;
+  background: linear-gradient(#eee9dadd,#eee9dadd) center / cover fixed, url("island-day.jpg") center top / cover no-repeat fixed;
 }
 h1, h2, h3, p { margin: 0; }
 button, input, select, summary, .button { font: inherit; }
@@ -150,13 +150,14 @@ summary::after { content: ' ▾'; display: inline; }
   width: 1.35em;
   height: 1.35em;
   flex: none;
-  background: url("board-icons.jpg") var(--x) var(--y) / 400% 400% no-repeat;
+  background: url("island-symbols.jpg") var(--x) var(--y) / 400% 400% no-repeat;
   vertical-align: -.25em;
   mix-blend-mode: multiply;
 }
-.image-icon.image-post { background: none; display: inline-grid; place-items: center; }
-.image-post::before { content: "🏰"; line-height: 1; }
-.tile-type .image-post { font-size: clamp(1.1rem, 5cqw, 3rem); }
+.image-post, .image-unlock, .image-shield, .image-siren { --y: 100%; }
+.image-unlock { --x: 33.3333%; }
+.image-shield { --x: 66.6667%; }
+.image-siren { --x: 100%; }
 .image-material, .image-event, .image-pass { --x: 33.3333%; }
 .image-blank, .image-exchange, .image-steps { --x: 66.6667%; }
 .image-skill, .image-key, .image-die { --x: 100%; }
@@ -258,7 +259,7 @@ progress::-moz-progress-bar { background: #1a9e83; border-radius: 999px; }
   aspect-ratio: 1;
   flex: none;
   mix-blend-mode: multiply;
-  background: url("turn-cards.jpg") var(--x) var(--y) / 400% 400% no-repeat;
+  height: auto;
 }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .choices button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
@@ -440,27 +441,28 @@ body.public {
 .landing-tile > strong { font-size: clamp(.9rem, 3cqw, 1.4rem); }
 .landing-playback .turn-cards { text-align: start; }
 
-.version-home { display: grid; place-items: center; min-height: 100dvh; padding: 1.25rem; }
-.version-picker { width: min(100%, 45rem); }
-.version-picker h1 { margin-bottom: 1rem; font-size: clamp(1.6rem, 5vw, 2.75rem); }
-.version-picker h1 small { display: block; font-size: .48em; }
-.version-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.6rem, 3vw, 1.2rem); }
-.version-option { display: grid; justify-items: start; gap: .65rem; color: inherit; text-decoration: none; }
-.version-option .image-icon { width: clamp(3rem, 10vw, 6rem); height: auto; aspect-ratio: 1; }
-.version-option strong { font-size: clamp(1.05rem, 4vw, 1.6rem); }
-.version-option > span:last-child { color: var(--muted); }
-.version-normal { border-color: #477d71; background: #fff; }
-.version-normal:hover { background: #f1fbf6; }
-
-.version-evil, body.evil .topbar {
-  background: linear-gradient(125deg,#241830,#46304d);
-  color: #fff4dc;
-  border-color: #aa7998;
+/* The two covers share the proportions and ink border of a printed game box. */
+.version-home { min-height: 100dvh; display: grid; place-items: center; padding: clamp(1.15rem,5vw,4rem); background: #efe8d7; }
+.version-picker { width: min(100%, 69rem); margin: auto; }
+.cover-title { display: flex; gap: 1rem; align-items: center; padding-bottom: clamp(.9rem,3vw,2rem); border-bottom: 2px solid #243f39; margin-bottom: clamp(1rem,3vw,2rem); color: #193b34; }
+.cover-title small { font-size: clamp(.8rem,1.5vw,1.05rem); letter-spacing: .22em; font-weight: 750; }
+.cover-title h1 { font-family: "Songti TC","PingFang TC",serif; font-size: clamp(2.6rem,6vw,5rem); font-weight: 900; line-height: 1.13; letter-spacing: .05em; }
+.island-mark { display: grid; place-items: center; width: 1.45em; height: 1.45em; font-size: clamp(2rem,5vw,3.8rem); background: #204b41; color: #ffdb8a; border-radius: 50%; }
+.version-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(1rem,3vw,2.4rem); }
+.version-option { display: block; overflow: hidden; text-decoration: none; background: #fbf5e6; color: #153c34; border: 2px solid #243f39; border-radius: .5rem; box-shadow: 4px 5px 0 #243f39; }
+.version-option img { display: block; width: 100%; height: auto; aspect-ratio: 1.65; object-fit: cover; border-bottom: 2px solid currentColor; }
+.cover-caption { display: flex; align-items: center; justify-content: space-between; padding: clamp(.75rem,2vw,1.4rem); gap: .5rem; }
+.cover-caption strong { display: block; font: 850 clamp(1.35rem,3.7vw,2.7rem)/1.15 Georgia,"Songti TC",serif; }
+.cover-caption span { display: block; margin-top: .45rem; font-size: clamp(.8rem,1.55vw,1rem); font-weight: 650; }
+.cover-caption b { display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 50%; width: 1.8em; height: 1.8em; flex: none; font-size: 1.4rem; }
+.version-evil { background: #38253e; color: #fff0d7; border-color: #302534; box-shadow: 4px 5px 0 #302534; }
+.version-option:hover .cover-caption b { background: #efb74f; color: #242e28; }
+@media (max-width: 580px) {
+  .version-options { grid-template-columns: 1fr; }
+  .version-option img { aspect-ratio: 2.6; }
 }
-.version-evil > span:last-child, .evil .brand small { color: #f1c6b0; }
-.version-evil:hover { background: #462c48; }
 body.evil {
-  background: linear-gradient(135deg,#291a32eb,#402a40e8), url("prison-cartoon.jpg") center / cover fixed;
+  background: linear-gradient(135deg,#211c32ce,#36233dc4), url("island-night.jpg") center / cover fixed;
 }
 .evil .board {
   border: 3px solid #aa798c;
@@ -503,3 +505,56 @@ body.evil {
 
 .jail-announcement > p { font-size: clamp(1rem, 3.6cqw, 1.65rem); }
 .jail-announcement > p b { font-variant-numeric: tabular-nums; }
+
+/* Flat ink, warm paper and stamped edges keep the play surface readable. */
+body:not(.version-home) { --ink: #204438; --paper: #fff9e9; --seam: #9caa91; --signal: #edb747; }
+body.evil { --ink: #493047; --paper: #fff1de; --seam: #b3a09f; --signal: #ffa46f; }
+.topbar, body.evil .topbar { background: var(--ink); color: var(--paper); border-bottom: 4px solid var(--signal); }
+.brand small, .evil .brand small { color: #f7dfb4; }
+.brand > span { color: var(--signal); }
+#tools > button, #tools > a, #tools summary { background: var(--paper); color: var(--ink); border: 0; border-radius: 4px; }
+#tools .menu { color: var(--ink); }
+.board, .evil .board { border: 2px solid var(--ink); background: var(--ink); border-radius: 13px; }
+.board-art { background: var(--paper); border-radius: 5px; }
+.tile, .evil .tile { border-radius: 5px; border-color: transparent; background: #fff9eb; }
+.tile.jail, .evil .tile.jail { background: #f3ceaf; }
+.tile.event, .evil .tile.event { background: #f3dfbb; }
+.tile.skill, .evil .tile.skill { background: #dce9db; }
+.tile.active-tile, .evil .tile.active-tile { outline: 3px solid #176656; outline-offset: -4px; box-shadow: none; }
+.evil .tile.active-tile { outline-color: #79405d; }
+.evil .tile.raided { border: 3px dashed #972e39; }
+.tile-number { color: var(--ink); font-family: "Courier New", monospace; }
+.center-controls > .card, .evil .center-controls > .card { background: #fffdf6; border: 1px solid var(--seam); border-top: 4px solid var(--ink); box-shadow: 0 3px 0 #15291e17; border-radius: 5px; }
+.turn-top { color: var(--ink); }
+.turn h2, .card.setup h2 { color: var(--ink); font-weight: 850; }
+button.primary, .turn-actions .primary { background: var(--signal); border: 1px solid var(--ink); box-shadow: 0 2px 0 var(--ink); color: #222c24; border-radius: 4px; }
+.inventory, dialog, .menu { background: var(--paper); color: var(--ink); border-color: var(--seam); }
+.inventory summary, dialog button, dialog input, .choices button, .setup input, .setup select { border-radius: 4px; }
+.reveal-card, .reveal-card.skill-card, .evil .reveal-card.event-card, .reveal-card.resource-card {
+  border: 1px solid #b6af95; border-inline-start: 5px solid #a35537; border-radius: 4px; box-shadow: none; background: #fbecd5; gap: .6rem;
+}
+.reveal-card.skill-card { border-inline-start-color: #286655; background: #e5efe3; }
+.reveal-card.resource-card { border-inline-start-color: #a16c19; background: #fff0cb; }
+.reveal-card strong { color: #233c34; }
+.image-icon.reveal-image { width: clamp(2.35rem,10cqw,4rem); height: auto; }
+.token { border: 1px solid #354a42; box-shadow: inset 0 -2px 0 #1b382228; }
+.public .tile.crowded .token { border-width: 0; }
+.legend, .evil .board-panel > .legend { background: var(--paper); color: var(--ink); border-radius: 4px; }
+.jail-announcement .landing-tile { border-block: 1px solid #d1b7a2; padding-block: .3em; color: #7e3826; }
+.island-mark { background: #f4db99; border: 2px solid #21483b; }
+.island-mark .image-icon { width: 1em; height: 1em; }
+.brand > span { display: grid; place-items: center; border-radius: 50%; width: 1.4em; height: 1.4em; background: #f4db99; }
+.brand .image-key { width: 1em; height: 1em; }
+.public .turn { text-align: center; }
+.public .turn h2 { justify-content: center; font-size: clamp(1.4rem, 5.8cqw, 3rem); line-height: 1.2; }
+.public .turn-top { justify-content: center; margin: .2em 0 .5em; }
+.public .turn-feed .notice { font-size: clamp(.85rem, 2.8cqw, 1.4rem); }
+.public .turn .reveal-card { text-align: start; }
+.public.evil .turn h2 { border: 0; padding: 0; }
+.public .board-art { outline: 1px dashed var(--seam); outline-offset: -6px; }
+.public .center-controls { width: min(92%, 30rem); }
+.public .board-status { top: .62rem; }
+@media (max-height: 480px), (max-width: 480px) {
+  .public .board-art { outline-offset: -3px; }
+  .public .board-status { top: .2rem; }
+}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>監獄風雲｜選擇版本</title>
-  <link rel="stylesheet" href="style.css?v=evil-release">
+  <link rel="stylesheet" href="style.css?v=island-print">
   <script>
     const query = new URLSearchParams(location.search);
     if (query.has('board') || query.has('host')) {
@@ -14,17 +14,15 @@
 </head>
 <body class="version-home">
   <main class="version-picker">
-    <h1>監獄風雲 <small>逃獄大作戰</small></h1>
+    <header class="cover-title"><span class="island-mark" aria-hidden="true"><i class="image-icon image-key"></i></span><div><small>逃獄大作戰</small><h1>監獄風雲</h1></div></header>
     <div class="version-options">
-      <a class="card version-option version-normal" href="play.html">
-        <span class="image-icon image-start" aria-hidden="true"></span>
-        <strong>Normal 版</strong>
-        <span>開始遊戲 →</span>
+      <a class="version-option version-normal" href="play.html">
+        <img src="island-day.jpg" width="1400" height="933" alt="">
+        <div class="cover-caption"><div><strong>Normal 版</strong><span>三種物資各一件 · 前進 20 格</span></div><b aria-hidden="true">↗</b></div>
       </a>
-      <a class="card version-option version-evil" href="play.html?mode=evil">
-        <span class="image-icon image-jail" aria-hidden="true"></span>
-        <strong>Evil 版</strong>
-        <span>累積禁閉 · 物資各兩件 →</span>
+      <a class="version-option version-evil" href="play.html?mode=evil">
+        <img src="island-night.jpg" width="1400" height="933" alt="">
+        <div class="cover-caption"><div><strong>Evil 版</strong><span>三種物資各兩件 · 禁閉可累積</span></div><b aria-hidden="true">↗</b></div>
       </a>
     </div>
   </main>

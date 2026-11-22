@@ -29,7 +29,7 @@ const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
 const imageIcons = {
-  '🔑': 'key', '🗺️': 'map', '🎫': 'pass', '👣': 'steps', '🎲': 'die', '⚡': 'skill',
+  '🔑': 'key', '🗺️': 'map', '🎫': 'pass', '👣': 'steps', '🎲': 'die', '⚡': 'skill', '🔓': 'unlock', '🛡️': 'shield', '🔀': 'exchange', '🔒': 'jail',
 };
 const imageIcon = type => '<span class="image-icon image-' + type + '" aria-hidden="true"></span>';
 const icon = symbol => imageIcons[symbol] ? imageIcon(imageIcons[symbol]) :
@@ -241,15 +241,14 @@ function turnCards(view) {
         '<div><small>獲得物資' + recipient + '</small><strong>' + title + '</strong></div><b class="gain-quantity">＋1</b></article>';
     }
     const event = card.kind === 'event' || card.kind === 'nearbyResult';
-    const eventImages = [0, 1, 2, 5, 4, 5, 6, 6, 5, 4];
-    const image = event ? eventImages[card.index] : card.index === 4 ? 5 : card.index + 8;
+    const eventSymbols = ['material', 'map', 'steps', 'jail', 'siren', 'post', 'blank', 'post', 'siren', 'jail'];
+    const symbol = event ? eventSymbols[card.index] : imageIcons[game.skills[card.index][1]];
     const title = event ? game.events[card.index] : game.skills[card.index][0];
     const captions = { nearbyResult: '封鎖結果', arrest: '哨站拘捕', event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
     const caption = captions[card.kind];
     const detail = card.detail ?? (event ? game.eventEffects[card.index] : game.skills[card.index][2]);
     return '<article class="reveal-card ' + (event ? 'event-card' : 'skill-card') + '">' +
-      '<div class="reveal-image" style="--x:' + (image % 4 * 100 / 3) + '%;--y:' +
-      (Math.floor(image / 4) * 100 / 3) + '%" aria-hidden="true"></div><div><small>' +
+      '<div class="reveal-image image-icon image-' + symbol + '" aria-hidden="true"></div><div><small>' +
       caption + recipient + '</small><strong>' + title + '</strong><span>' + escapeHTML(detail) + '</span></div></article>';
   }).join('') + '</div>' : '';
 }
