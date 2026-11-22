@@ -47,6 +47,11 @@ function publish() {
 
 let { state = null, undo = null } = publicMode || remoteHost ? {} : read(saveKey) || {};
 let snapshot = publicMode && !roomId ? read(boardKey) : null;
+const landingQueue = [];
+let shownLanding = null;
+let landingTimer;
+let observedTurn = null;
+let observedLandings = [];
 let selected = state?.active ?? 0;
 let setup = !state;
 let count = state?.players.length ?? 8;
@@ -98,7 +103,7 @@ function renderBoard(view) {
       const here = players.filter(player => player.square === index + 1);
       const crowded = here.length > 6 ? ' crowded' : '';
       const occupied = here.length ? ' occupied' : '';
-      const highlight = active?.square === index + 1 ? ' active-tile' : '';
+      const highlight = (shownLanding?.square ?? active?.square) === index + 1 ? ' active-tile' : '';
       return '<div class="tile ' + type + crowded + occupied + highlight + '" style="grid-area:' + row + '/' + column +
         '" title="' + (index + 1) + ' · ' + label + '"><span class="tile-number">' + (index + 1) + '</span>' +
         '<span class="tile-type" role="img" aria-label="' + label + '">' + imageIcon(type) + '</span>' +
@@ -212,7 +217,63 @@ function turnCards(view) {
   }).join('') + '</div>' : '';
 }
 
+function paintPublic() {
+  renderPanel(snapshot);
+  renderBoard(snapshot);
+}
+
+function playNextLanding() {
+  shownLanding = landingQueue.shift() ?? null;
+  landingTimer = shownLanding ? setTimeout(playNextLanding, 2000) : undefined;
+  paintPublic();
+}
+
+function updatePublicPlayback(view) {
+  const landings = view?.landings?.filter(landing => landing.play) ?? [];
+  const turn = view ? { round: view.round, active: view.active } : null;
+  const sameRound = turn && observedTurn && turn.round === observedTurn.round;
+  const sameTurn = sameRound && turn.active === observedTurn.active;
+  const keys = landings.map(landing => JSON.stringify(landing));
+  let shared = 0;
+  if (sameTurn) {
+    while (shared < keys.length && keys[shared] === observedLandings[shared]) shared++;
+  }
+  const rewound = turn && observedTurn && (turn.round < observedTurn.round ||
+    (sameRound && turn.active < observedTurn.active) || (sameTurn && shared < observedLandings.length));
+  if (!view || rewound) {
+    clearTimeout(landingTimer);
+    landingTimer = undefined;
+    shownLanding = null;
+    landingQueue.length = 0;
+  }
+  for (const landing of landings.slice(shared)) {
+    landingQueue.push({
+      ...landing,
+      player: view.players[landing.player],
+      cards: view.reveals.slice(landing.from, landing.to).map(({ player, ...card }) => card),
+    });
+  }
+  observedTurn = turn;
+  observedLandings = keys;
+  if (!landingTimer && landingQueue.length) playNextLanding();
+  else paintPublic();
+}
+
+function renderLanding({ player, square, cards, detail }) {
+  const type = game.board[square - 1];
+  const [label] = game.tiles[type];
+  return '<section class="card landing-playback" aria-live="polite">' +
+    '<h2>' + token(player) + ' ' + name(player) + '</h2>' +
+    '<div class="landing-tile">' + imageIcon(type) + '<strong>' + square + ' · ' + label + '</strong></div>' +
+    (cards.length ? turnCards({ reveals: cards }) : '<p>' + escapeHTML(detail ?? '這格沒有額外效果') + '</p>') +
+    '</section>';
+}
+
 function renderPanel(view) {
+  if (publicMode && shownLanding) {
+    $('panel').innerHTML = renderLanding(shownLanding);
+    return;
+  }
   if (awaitingHost) {
     $('panel').innerHTML = '<section class="card session-card"><h2>手機主持</h2>' +
       button(location.hash ? '連接課堂' : '重新連接', 'claim', '', 'primary') + '</section>';
@@ -232,10 +293,14 @@ function renderPanel(view) {
   }
   const player = view.players[view.landing ?? view.swapLanding?.player ?? view.active];
   const next = !publicMode && game.nextPlayer(view);
+  const played = publicMode ? view.landings?.filter(landing => landing.play) ?? [] : [];
+  const reveals = played.length ? view.reveals.filter((card, index) =>
+    !(card.kind === 'skill' && card.index === 3) &&
+    !played.some(landing => landing.from <= index && index < landing.to)) : view.reveals;
   $('panel').innerHTML = '<section class="card turn"><div class="turn-top"><span>第 ' + view.round +
     ' 輪</span>' + (next && next !== player ? '<small>下一位　' + name(next) + '</small>' : '') +
     '</div><h2>' + token(player) + ' ' + name(player) + '</h2>' +
-    '<div class="turn-feed" aria-live="polite">' + turnCards(view) +
+    '<div class="turn-feed" aria-live="polite">' + turnCards({ ...view, reveals }) +
     (view.notice && !view.reveals?.length ? '<p class="notice">' + escapeHTML(view.notice) + '</p>' : '') + '</div>' +
     (publicMode && view.phase === 'arrestOffer' ? '<p>交鑰匙拘捕對手，或保留鑰匙</p>' : '') +
     (!publicMode ? '<div class="turn-actions">' + turnControls(player, next) + '</div>' : '') + '</section>';
@@ -308,9 +373,12 @@ function render() {
       button('↶　撤銷', 'undo', undo ? '' : 'disabled') + '<details><summary>更多</summary><div class="menu">' +
       button('禁閉規則', 'rules') + button('新遊戲', 'new') + button('結算排名', 'end', game.canEnd(state) ? '' : 'disabled') +
       '</div></details>' : '');
-  renderPanel(view);
-  renderBoard(view);
-  renderInventory(view);
+  if (publicMode) updatePublicPlayback(view);
+  else {
+    renderPanel(view);
+    renderBoard(view);
+    renderInventory(view);
+  }
   lockRemoteControls();
   if (storageError) $('tools').insertAdjacentHTML('afterbegin', '<span role="alert">本機儲存失敗</span>');
 }

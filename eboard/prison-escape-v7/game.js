@@ -130,6 +130,24 @@
       offerRegularTrade(state, player, random);
       return;
     }
+    const landings = state.landings ??= [];
+    if (depth) landings.at(-1).play = true;
+    const landing = {
+      player: player.id, square: player.square, from: state.reveals.length,
+      play: Boolean(depth || state.swapLanding),
+    };
+    landings.push(landing);
+    const distance = applyLanding(state, player, random, landing);
+    landing.to = state.reveals.length;
+    if (typeof distance === 'number') {
+      move(state, player, distance);
+      resolveLanding(state, player, random, depth + 1);
+    } else if (!distance) {
+      offerRegularTrade(state, player, random);
+    }
+  }
+
+  function applyLanding(state, player, random, landing) {
     const tile = board[player.square - 1];
     if (tile === 'event') {
       const event = draw(state, random);
@@ -142,11 +160,9 @@
           break;
         case 1:
           state.phase = 'chooseMaterial';
-          return;
+          return true;
         case 2:
-          move(state, player, 2);
-          resolveLanding(state, player, random, depth + 1);
-          return;
+          return 2;
         case 3:
           if (!player.protected) player.jailed = true;
           if (player.protected) state.reveals.at(-1).detail = '出獄保護生效';
@@ -158,19 +174,17 @@
           if (player.skills[2]) {
             state.pending = target;
             state.phase = 'protect';
-            return;
+            return true;
           }
           loseMaterial(state, player, target);
           break;
         }
         case 5:
-          if (offerArrest(state, player)) return;
+          if (offerArrest(state, player)) return true;
           break;
         case 6:
         case 7:
-          move(state, player, -2);
-          resolveLanding(state, player, random, depth + 1);
-          return;
+          return -2;
       }
     }
     if (tile === 'material') gainMaterial(state, player, pick([0, 1, 2], random));
@@ -181,27 +195,33 @@
         state.pending = skill;
         state.phase = 'replace';
         record(state, player, '抽到 ' + skills[skill][0] + ' · 技能已滿');
-        return;
+        return true;
       }
       player.skills[skill]++;
       reveal(state, 'gainSkill', skill);
       record(state, player, '+1 ' + skills[skill][0]);
     }
-    if (tile === 'post' && offerArrest(state, player)) return;
+    if (tile === 'post') {
+      const offered = offerArrest(state, player);
+      landing.detail = offered ? '可交一把鑰匙拘捕對手' :
+        player.materials[0] ? '沒有可拘捕的對手' : '缺少鑰匙，本次略過';
+      if (offered) return true;
+    }
     if (tile === 'jail') {
       if (!player.protected) player.jailed = true;
       const detail = player.protected ? '出獄保護生效' : '下回合禁閉';
-      if (depth || state.swapLanding) reveal(state, 'jail', 0, detail);
+      if (landing.play) reveal(state, 'jail', 0, detail);
       record(state, player, '🔒 ' + detail);
     }
     if (tile === 'exchange') {
       if (surplus(player, 2).length) {
+        landing.detail = '可用多餘物資交換';
         state.phase = 'station';
-        return;
+        return true;
       }
-      record(state, player, '交換站 · 沒有多餘物資');
+      landing.detail = '沒有多餘物資';
+      record(state, player, '交換站 · ' + landing.detail);
     }
-    offerRegularTrade(state, player, random);
   }
 
   function roll(state, player, random) {
@@ -228,6 +248,7 @@
     state.proactive = false;
     state.turnEvents = [];
     state.reveals = [];
+    state.landings = [];
     state.phase = state.players[active].jailed ? 'jail' : 'roll';
     state.notice = state.phase === 'jail' ? '🔒 本回合禁閉' : '';
   }
@@ -442,11 +463,11 @@
 
   function publicView(state) {
     if (!state) return null;
-    const { round, active, phase, paused, notice, winners, turnEvents, reveals = [] } = state;
+    const { round, active, phase, paused, notice, winners, turnEvents, reveals = [], landings = [] } = state;
     const players = state.players.map(({ id, name, square, steps, materials, jailed, place }) =>
       ({ id, name, square, steps, materials, jailed, place }));
     const ranks = phase === 'ended' ? rankings(state).map(player => player.id) : [];
-    return { round, active, phase, paused, notice, winners, turnEvents, reveals, players, ranks, landing: state.swapLanding?.player };
+    return { round, active, phase, paused, notice, winners, turnEvents, reveals, landings, players, ranks, landing: state.swapLanding?.player };
   }
 
   const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, targets, rankings, nextPlayer, canEnd, publicView };

@@ -128,6 +128,10 @@ test('events chain, draw without replacement, and backwards movement grants no p
   assert.deepEqual(state.turnEvents, ['秘密走廊']);
   assert.deepEqual(game.publicView(state).reveals, [{ kind: 'event', index: 2, detail: undefined }]);
   assert.deepEqual(state.deck, [1]);
+  assert.deepEqual(game.publicView(state).landings, [
+    { player: 0, square: 19, from: 0, play: true, to: 1 },
+    { player: 0, square: 1, from: 1, play: true, to: 1 },
+  ]);
   state.active = 1;
   state.phase = 'roll';
   current(state).square = 5;
@@ -254,4 +258,6 @@ test('swap resolves both landings and assigns interactive choices to each moved 
   assert.equal(game.publicView(state).landing, undefined);
   assert(state.proactive);
   assert.equal(state.active, 0);
+  assert.deepEqual(game.publicView(state).landings.map(({ player, square, play }) => [player, square, play]),
+    [[0, 7, true], [1, 20, true]]);
 });
