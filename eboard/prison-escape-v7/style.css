@@ -13,7 +13,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #c3f3ec url("prison-cartoon.jpg") center top / cover no-repeat fixed;
+  background: linear-gradient(#f3f6efe6,#f3f6efe6) center / cover fixed, url("prison-cartoon.jpg") center top / cover no-repeat fixed;
 }
 h1, h2, h3, p { margin: 0; }
 button, input, select, summary, .button { font: inherit; }
@@ -78,8 +78,8 @@ summary::after { content: ' ▾'; display: inline; }
   padding: var(--padding);
   border: 2px solid #226777;
   border-radius: clamp(10px, 2vw, 23px);
-  background: #e2fff5ac;
-  box-shadow: 0 5px 0 #276674, 0 16px 28px #24616527;
+  background: #f9faf5;
+  box-shadow: 0 4px 18px #29465517;
 }
 #tiles { display: contents; }
 .board-art {
@@ -102,10 +102,10 @@ summary::after { content: ' ▾'; display: inline; }
 }
 .center-controls { width: min(100%, 30rem); min-width: 0; }
 .center-controls > .card {
-  background: #fffcefef;
-  border: 2px solid #266276;
+  background: #fff;
+  border: 1px solid #adc4bb;
   border-radius: clamp(9px, 2cqw, 17px);
-  box-shadow: 0 4px 0 #1b52678c;
+  box-shadow: none;
   padding: clamp(.38rem, 1.45cqw, .8rem);
 }
 .goal { display: flex; align-items: center; gap: .35rem; font-size: clamp(.77rem, 2vw, 1.14rem); }
@@ -116,13 +116,14 @@ summary::after { content: ' ▾'; display: inline; }
   --tint: #f4f1e3;
   position: relative;
   min-width: 0;
-  border: 1px solid #4c8187;
+  border: 1px solid #b9cbc5;
   border-radius: clamp(4px, 1vw, 11px);
-  background: linear-gradient(155deg, color-mix(in srgb, var(--tint), #fff 34%), var(--tint));
+  background: color-mix(in srgb, var(--tint) 22%, white);
   box-shadow: inset 0 -3px #194c5a14;
   display: grid;
   place-items: center;
 }
+.tile.post { --tint: #efba83; }
 .tile.start { --tint: #b3ecc3; }
 .tile.material { --tint: #ffe3a8; }
 .tile.skill { --tint: #e8dbff; }
@@ -138,7 +139,7 @@ summary::after { content: ' ▾'; display: inline; }
   font-weight: 900;
   color: #143445;
 }
-.tile-type { line-height: 1; display: grid; place-items: center; width: 76%; }
+.tile-type { line-height: 1; display: grid; place-items: center; width: 54%; }
 .tile-type .image-icon { width: 100%; height: auto; aspect-ratio: 1; }
 .tile.occupied .tile-type { align-self: start; width: 53%; margin-top: 4%; }
 .tile.crowded .tile-type { position: absolute; top: 3%; right: 7%; width: 38%; margin: 0; }
@@ -153,6 +154,9 @@ summary::after { content: ' ▾'; display: inline; }
   vertical-align: -.25em;
   mix-blend-mode: multiply;
 }
+.image-icon.image-post { background: none; display: inline-grid; place-items: center; }
+.image-post::before { content: "🏰"; line-height: 1; }
+.tile-type .image-post { font-size: clamp(1.1rem, 5cqw, 3rem); }
 .image-material, .image-event, .image-pass { --x: 33.3333%; }
 .image-blank, .image-exchange, .image-steps { --x: 66.6667%; }
 .image-skill, .image-key, .image-die { --x: 100%; }
@@ -255,10 +259,6 @@ progress::-moz-progress-bar { background: #1a9e83; border-radius: 999px; }
   flex: none;
   mix-blend-mode: multiply;
   background: url("turn-cards.jpg") var(--x) var(--y) / 400% 400% no-repeat;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .reveal-card { animation: reveal-pop .3s cubic-bezier(.2,.8,.3,1.25) both; }
-  @keyframes reveal-pop { from { transform: translateY(.24rem) scale(.92); opacity: 0; } }
 }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .choices button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }

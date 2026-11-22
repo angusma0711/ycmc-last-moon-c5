@@ -9,18 +9,18 @@
     ['逃離禁閉', '🔓', '取消本次停一回合'],
     ['保護物資', '🛡️', '阻止這次物資損失'],
     ['位置交換', '🔀', '擲骰前交換位置'],
-    ['重新擲骰', '🎲', '必須接受第二次點數'],
+    ['拘捕令', '🔒', '擲骰前指定一名對手入獄'],
   ];
   const tiles = {
-    start: ['起點', '⚑'], material: ['物資', '📦'], blank: ['空白', '·'],
+    post: ['哨站', '⚑'], start: ['起點', '⚑'], material: ['物資', '📦'], blank: ['空白', '·'],
     skill: ['技能', '⚡'], jail: ['禁閉', '🔒'], event: ['事件', '❔'], exchange: ['交換站', '⇄'],
   };
-  const board = ['start', 'material', 'blank', 'skill', 'jail', 'material', 'event', 'blank',
+  const board = ['start', 'material', 'blank', 'skill', 'jail', 'material', 'event', 'post',
     'material', 'skill', 'blank', 'jail', 'material', 'event', 'blank', 'skill', 'material',
-    'blank', 'event', 'exchange'];
-  const events = ['神秘包裹', '意外發現', '秘密走廊', '臨時封鎖', '突擊搜查', '違反作息', '走錯通道', '巡邏阻截'];
+    'post', 'event', 'exchange'];
+  const events = ['神秘包裹', '意外發現', '秘密走廊', '臨時封鎖', '突擊搜查', '懸紅通告', '走錯通道', '巡邏阻截'];
   const eventEffects = ['隨機獲得 1 件物資', '選擇 1 件物資', '前進 2 格並觸發新格',
-    '下回合停一次', '可能失去 1 件物資', '下回合停一次', '退後 2 格', '退後 2 格'];
+    '下回合停一次', '可能失去 1 件物資', '可交一把鑰匙拘捕對手', '退後 2 格', '退後 2 格'];
 
   function start(names) {
     if (names.length < 2 || names.length > 11) throw new RangeError('玩家人數須為 2–11');
@@ -95,6 +95,21 @@
     return state.deck.pop();
   }
 
+  function targets(state) {
+    return playable(state).filter(p => p.id !== state.active && !p.jailed && !p.protected);
+  }
+
+  function offerArrest(state, player) {
+    if (player.materials[0] && targets(state).length) {
+      state.phase = 'arrestOffer';
+      return true;
+    }
+    const detail = player.materials[0] ? '沒有可拘捕的對手' : '缺少鑰匙，本次略過';
+    record(state, player, detail);
+    if (state.reveals.at(-1)?.index === 5 && state.reveals.at(-1)?.kind === 'event') state.reveals.at(-1).detail = detail;
+    return false;
+  }
+
   function resolveLanding(state, player, random, depth = 0) {
     if (depth >= 8) {
       record(state, player, '連續事件已達上限');
@@ -119,7 +134,8 @@
           resolveLanding(state, player, random, depth + 1);
           return;
         case 3:
-          player.jailed = true;
+          player.jailed = !player.protected;
+          if (player.protected) state.reveals.at(-1).detail = '出獄保護生效';
           break;
         case 4: {
           const owned = [0, 1, 2].filter(i => player.materials[i]);
@@ -134,7 +150,7 @@
           break;
         }
         case 5:
-          player.jailed = true;
+          if (offerArrest(state, player)) return;
           break;
         case 6:
         case 7:
@@ -156,9 +172,10 @@
       reveal(state, 'gainSkill', skill);
       record(state, player, '+1 ' + skills[skill][0]);
     }
+    if (tile === 'post' && offerArrest(state, player)) return;
     if (tile === 'jail') {
-      player.jailed = true;
-      record(state, player, '🔒 下一回合停一回合');
+      player.jailed = !player.protected;
+      record(state, player, player.protected ? '出獄保護生效' : '🔒 下回合禁閉');
     }
     if (tile === 'exchange') {
       if (surplus(player, 2).length) {
@@ -188,6 +205,7 @@
 
   function beginTurn(state, active) {
     state.active = active;
+    state.recoveryTurn = Boolean(state.players[active].protected && !state.players[active].jailed);
     state.die = 0;
     state.bonus = 0;
     state.proactive = false;
@@ -239,15 +257,31 @@
         roll(state, player, random);
         settleMove(state, player, random);
         break;
-      case 'reroll':
-        if (!['roll', 'move'].includes(phase) || state.proactive || !player.skills[4]) return previous;
-        if (phase === 'roll') roll(state, player, random);
-        state.proactive = true;
-        player.skills[4]--;
-        roll(state, player, random);
-        reveal(state, 'skill', 4);
-        settleMove(state, player, random);
+      case 'arrest': {
+        const offer = phase === 'arrestOffer';
+        if (!offer && (phase !== 'roll' || state.proactive || !player.skills[4])) return previous;
+        if (offer && index === -1) {
+          record(state, player, '略過拘捕');
+          offerRegularTrade(state, player);
+          break;
+        }
+        const target = targets(state).find(p => p.id === index);
+        if (!target || (offer && !player.materials[0])) return previous;
+        target.jailed = true;
+        const detail = target.name + ' 下回合禁閉';
+        if (offer) {
+          player.materials[0]--;
+          reveal(state, 'arrest', 4, '交出鑰匙 · ' + detail);
+        } else {
+          player.skills[4]--;
+          state.proactive = true;
+          reveal(state, 'skill', 4, detail);
+        }
+        record(state, player, (offer ? '交出鑰匙 · ' : '使用拘捕令 · ') + detail);
+        record(state, target, '被 ' + player.name + ' 拘捕', false);
+        if (offer) offerRegularTrade(state, player);
         break;
+      }
       case 'bonus':
         if (!['roll', 'move'].includes(phase) || state.proactive || !player.skills[0] || !whole(index, 1, 3)) return previous;
         if (phase === 'roll') roll(state, player, random);
@@ -273,9 +307,18 @@
         if (phase !== 'move') return previous;
         settleMove(state, player, random);
         break;
+      case 'bail':
+        if (phase !== 'jail' || !whole(index, 0, 2) || !player.materials[index]) return previous;
+        player.materials[index]--;
+        player.jailed = false;
+        player.protected = true;
+        state.phase = 'roll';
+        record(state, player, '交出' + materials[index][0] + '保釋 · 可前進');
+        break;
       case 'jail':
         if (phase !== 'jail' || (action.use && !player.skills[1])) return previous;
         player.jailed = false;
+        player.protected = true;
         if (action.use) {
           player.skills[1]--;
           state.phase = 'roll';
@@ -344,6 +387,7 @@
           }
           state.round++;
         }
+        if (state.recoveryTurn) player.protected = false;
         beginTurn(state, next.id);
         break;
       }
@@ -386,7 +430,7 @@
     return { round, active, phase, paused, notice, winners, turnEvents, reveals, players, ranks };
   }
 
-  const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, rankings, nextPlayer, canEnd, publicView };
+  const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, targets, rankings, nextPlayer, canEnd, publicView };
   if (typeof module === 'object' && module.exports) module.exports = game;
   else root.PrisonGame = game;
 })(globalThis);

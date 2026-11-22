@@ -84,8 +84,6 @@ function coordinates(index) {
 }
 
 function renderBoard(view) {
-  const oldTokens = new Map([...$('board').querySelectorAll('[data-pawn]')].map(el =>
-    [el.dataset.pawn, el.getBoundingClientRect()]));
   const players = view?.players ?? [];
   const active = view && view.phase !== 'ended' ? players[view.active] : null;
   const winner = view?.winners.length ? players[view.winners[0]] : null;
@@ -107,18 +105,6 @@ function renderBoard(view) {
         '<div class="pawns">' + here.map(player => '<span data-pawn="' + player.id + '">' +
           token(player, !publicMode && !setup, true) + '</span>').join('') + '</div></div>';
     }).join('');
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    $('board').querySelectorAll('[data-pawn]').forEach(el => {
-      const old = oldTokens.get(el.dataset.pawn);
-      if (!old) return;
-      const current = el.getBoundingClientRect();
-      const dx = old.left - current.left;
-      const dy = old.top - current.top;
-      if (!dx && !dy) return;
-      el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)', zIndex: 4 },
-        { transform: 'translate(0,0)', zIndex: 4 }], { duration: 340, easing: 'ease-out' });
-    });
-  }
   $('legend').innerHTML = Object.entries(game.tiles).map(([type, [label]]) =>
     '<span>' + imageIcon(type) + ' ' + label + '</span>').join('');
 }
@@ -152,19 +138,22 @@ function tradeControls(player, station) {
 }
 
 function diceSkillChoices(player) {
-  return (player.skills[0] ? '<span>加速</span>' +
-      [1, 2, 3].map(i => choice('＋' + i, 'bonus', i)).join('') : '') +
-    (player.skills[4] ? button('🎲 重新擲骰', 'reroll') : '');
+  return player.skills[0] ? '<span>加速</span>' +
+      [1, 2, 3].map(i => choice('＋' + i, 'bonus', i)).join('') : '';
 }
 
 function turnControls(player, next) {
   const { phase, proactive, pending } = state;
   if (state.paused) return '<h3>已暫停</h3>' + button('▶　繼續', 'pause', '', 'primary');
+  const arrestChoices = () => game.targets(state).map(p => choice(token(p) + ' ' + name(p), 'arrest', p.id)).join('');
+  if (phase === 'arrestOffer') return '<h3>交一把鑰匙拘捕誰？</h3><div class="choices">' + arrestChoices() +
+    '</div>' + choice('保留鑰匙', 'arrest', -1, 'quiet');
   if (phase === 'roll') {
     const swapTargets = player.skills[3] && !proactive ? state.players.filter(p => p !== player && !p.place) : [];
-    const diceSkills = !proactive && (player.skills[0] || player.skills[4]);
+    const diceSkills = !proactive && player.skills[0];
     return button(icon('🎲') + '　擲骰前進', 'roll', '', 'primary roll-button') +
       (diceSkills ? '<details><summary>⚡ 使用技能</summary><div class="choices">' + diceSkillChoices(player) + '</div></details>' : '') +
+      (!proactive && player.skills[4] && game.targets(state).length ? '<details><summary>🔒 拘捕令</summary><div class="choices">' + arrestChoices() + '</div></details>' : '') +
       (swapTargets.length ? '<details><summary>🔀 位置交換</summary><div class="choices">' +
         swapTargets.map(p => choice(token(p) + ' ' + name(p), 'swap', p.id)).join('') + '</div></details>' : '');
   }
@@ -174,6 +163,7 @@ function turnControls(player, next) {
   }
   if (phase === 'jail') return '<h3>🔒 禁閉</h3>' +
     (player.skills[1] ? button('🔓　逃離禁閉', 'jail', 'data-use="true"', 'primary') : '') +
+    '<div class="choices">' + game.materials.map(([label, symbol], i) => player.materials[i] ? choice(icon(symbol) + ' 交' + label + '保釋', 'bail', i) : '').join('') + '</div>' +
     button('停一回合', 'jail', '', player.skills[1] ? 'quiet' : 'primary');
   if (phase === 'chooseMaterial') return '<h3>選 1 件物資</h3><div class="choices">' +
     game.materials.map(([label, symbol], i) => choice(icon(symbol) + ' ' + label, 'material', i)).join('') + '</div>';
@@ -205,9 +195,9 @@ function turnCards(view) {
     }
     const event = card.kind === 'event';
     const eventImages = [0, 1, 2, 5, 4, 5, 6, 6];
-    const image = event ? eventImages[card.index] : card.index + 8;
+    const image = event ? eventImages[card.index] : card.index === 4 ? 5 : card.index + 8;
     const title = event ? game.events[card.index] : game.skills[card.index][0];
-    const captions = { event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
+    const captions = { arrest: '哨站拘捕', event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
     const caption = captions[card.kind];
     const detail = card.detail ?? (event ? game.eventEffects[card.index] : game.skills[card.index][2]);
     return '<article class="reveal-card ' + (event ? 'event-card' : 'skill-card') + '">' +
@@ -242,6 +232,7 @@ function renderPanel(view) {
     '</div><h2>' + token(player) + ' ' + name(player) + '</h2>' +
     '<div class="turn-feed" aria-live="polite">' + turnCards(view) +
     (view.notice && !view.reveals?.length ? '<p class="notice">' + escapeHTML(view.notice) + '</p>' : '') + '</div>' +
+    (publicMode && view.phase === 'arrestOffer' ? '<p>交鑰匙拘捕對手，或保留鑰匙</p>' : '') +
     (!publicMode ? '<div class="turn-actions">' + turnControls(player, next) + '</div>' : '') + '</section>';
 }
 
@@ -258,7 +249,7 @@ function renderInventory(view) {
     '<th scope="col" title="技能總數">技能</th><th scope="col">👣 進度</th></tr></thead><tbody>' +
     view.players.map(p => '<tr' + (current === p ? ' class="selected"' : '') +
       '><th scope="row">' + choice(token(p) + ' ' + name(p), 'select', p.id, 'row-select') +
-      (p.jailed ? ' <span title="禁閉">🔒</span>' : '') + (p.place ? ' <span title="第 ' + p.place + ' 名">🏅</span>' : '') +
+      (p.protected ? ' <span title="出獄保護">🛡</span>' : '') + (p.jailed ? ' <span title="禁閉">🔒</span>' : '') + (p.place ? ' <span title="第 ' + p.place + ' 名">🏅</span>' : '') +
       '</th><td>' + p.square + '</td>' + [...p.materials, ...p.skills].map(quantity =>
         '<td class="' + (quantity ? 'quantity' : 'zero') + '">' + quantity + '</td>').join('') +
       '<td>' + game.total(p.skills) + '/2</td><td><div class="progress"><progress aria-label="前進格數" max="20" value="' +
@@ -310,7 +301,7 @@ function render() {
     (!remoteHost ? button('⌗　手機主持', 'pair') : '') +
     (state && !setup ? button(state.paused ? '繼續' : '暫停', 'pause', state.phase === 'ended' ? 'disabled' : '') +
       button('↶　撤銷', 'undo', undo ? '' : 'disabled') + '<details><summary>更多</summary><div class="menu">' +
-      button('新遊戲', 'new') + button('結算排名', 'end', game.canEnd(state) ? '' : 'disabled') +
+      button('禁閉規則', 'rules') + button('新遊戲', 'new') + button('結算排名', 'end', game.canEnd(state) ? '' : 'disabled') +
       '</div></details>' : '');
   renderPanel(view);
   renderBoard(view);
@@ -570,6 +561,10 @@ if (publicMode && roomId) {
         break;
       case 'claim':
         connectHost();
+        break;
+      case 'rules':
+        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul><li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li></ul>' + button('關閉', 'close');
+        $('dialog').showModal();
         break;
       case 'new':
         names = state.players.map(p => p.name);
