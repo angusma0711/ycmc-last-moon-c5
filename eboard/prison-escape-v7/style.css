@@ -558,3 +558,59 @@ button.primary, .turn-actions .primary { background: var(--signal); border: 1px 
   .public .board-art { outline-offset: -3px; }
   .public .board-status { top: .2rem; }
 }
+
+/* Portrait and two independent number labels stay attached to their own pawn. */
+.token.crew-token, .public .pawns .token.crew-token {
+  position: relative;
+  display: inline-grid;
+  width: var(--crew-size, 2rem);
+  height: auto;
+  aspect-ratio: auto;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto;
+  align-self: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  outline: none;
+}
+.crew-face {
+  grid-area: 1/1;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff3d8 url("island-crew.jpg") var(--crew-x) var(--crew-y) / 400% 300% no-repeat;
+}
+.crew-token .crew-number {
+  grid-area: 1/1;
+  place-self: end start;
+  padding: .04em .17em;
+  border-radius: 3px;
+  color: #101f1c;
+  background: var(--token);
+  border: 1px solid #32433e;
+  font: 900 var(--crew-font, .76rem)/1 system-ui,sans-serif;
+}
+.crew-token > .term-badge {
+  grid-area: 2/1;
+  border-radius: 2px;
+  padding: .08em 0;
+  font: 800 var(--crew-font, .76rem)/1 system-ui,sans-serif;
+  white-space: nowrap;
+}
+.turn h2, .landing-playback h2 { --crew-size: clamp(2.2rem,8cqw,4rem); }
+.name-list, .row-select, .choices { --crew-size: 1.7rem; --crew-font: .65rem; }
+.tile { container-type: inline-size; }
+.pawns { --crew-size: clamp(1rem,30cqw,2.6rem); --crew-font: clamp(.44rem,10cqw,.86rem); }
+.tile:is(.clustered,.crowded) .pawns {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px;
+  inset: 17% 1px 1px; align-content: end;
+  --crew-size: min(21cqw,2.15rem);
+  --crew-font: clamp(.33rem,8.6cqw,.74rem);
+}
+.tile:is(.clustered,.crowded) .tile-type { position: absolute; inset: 1px 2px auto auto; width: 16%; margin: 0; }
+.tile.crowded:has(.jailed-token) .pawns { --crew-size: min(17cqw,1.8rem); }
+.tile.crowded .token.crew-token, .public .tile.crowded .token.crew-token { height: auto; width: var(--crew-size); }
+.tile .pawn { border-radius: 4px; }

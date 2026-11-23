@@ -82,17 +82,19 @@ function dispatch(action) {
 }
 
 function token(player, interactive = false, marker = false) {
-  const terms = marker && publicMode && !player.place ? Number(player.jailed) : 0;
-  if (terms > 0) {
-    const label = name(player) + '，剩餘禁閉 ' + terms + ' 次';
-    return '<span class="token jailed-token" role="img" aria-label="' + label + '" title="' + label +
-      '" style="--token:' + palette[player.id] + '"><b>' + (player.id + 1) +
-      '</b><span class="term-badge">🔒' + terms + '</span></span>';
-  }
-  const inner = '<span class="token" style="--token:' + palette[player.id] + '">' + (player.id + 1) + '</span>';
+  const terms = marker && !player.place ? Number(player.jailed) : 0;
+  const number = player.id + 1;
+  const label = '玩家 ' + number + (player.name ? ' · ' + name(player) : '') +
+    (terms ? '，剩餘禁閉 ' + terms + ' 次' : '');
+  const style = '--token:' + palette[player.id] + ';--crew-x:' + (player.id % 4 * 100 / 3) +
+    '%;--crew-y:' + (Math.floor(player.id / 4) * 50) + '%';
+  const inner = '<span class="token crew-token' + (terms ? ' jailed-token' : '') +
+    '" role="img" aria-label="' + label + '" title="' + label + '" style="' + style +
+    '"><i class="crew-face" aria-hidden="true"></i><b class="crew-number">' + number + '</b>' +
+    (terms ? '<span class="term-badge">🔒' + terms + '</span>' : '') + '</span>';
   if (!interactive) return inner;
-  return button(inner, 'select', 'data-index="' + player.id + '" aria-label="' + name(player) + '" title="' +
-    name(player) + '"', marker && player.id === state.active ? 'pawn current' : 'pawn');
+  return button(inner, 'select', 'data-index="' + player.id + '" aria-label="' + label + '" title="' +
+    label + '"', marker && player.id === state.active ? 'pawn current' : 'pawn');
 }
 
 function coordinates(index) {
@@ -134,7 +136,7 @@ function renderBoard(view) {
       const [row, column] = coordinates(index);
       const [label] = game.tiles[type];
       const here = players.filter(player => player.square === index + 1);
-      const crowded = here.length > 6 ? ' crowded' : '';
+      const crowded = here.length > 6 ? ' crowded' : here.length > 3 ? ' clustered' : '';
       const occupied = here.length ? ' occupied' : '';
       const highlight = (shownLanding && !shownLanding.status ? movingSquare : active?.square) === index + 1 ? ' active-tile' : '';
       return '<div class="tile ' + type + crowded + occupied + highlight + (raidSquares.includes(index + 1) ? ' raided' : '') + '" style="grid-area:' + row + '/' + column +
