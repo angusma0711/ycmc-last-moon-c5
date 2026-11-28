@@ -16,6 +16,7 @@ let observedRevision = -1;
 let pair = null;
 let pairTimer = null;
 const evil = params.get('mode') === 'evil';
+const boardTiles = game.boardFor(evil ? 'evil' : 'normal');
 const saveKey = 'ycmc-prison-escape-v7' + (evil ? '-evil' : '');
 if (evil) {
   document.body.classList.add('evil');
@@ -132,7 +133,7 @@ function renderBoard(view) {
     '<b>＋</b><span title="累計前進 20 格">' + icon('👣') + '<strong>20</strong></span></div>';
   const effects = shownLanding ? (!shownLanding.status && movingSquare === shownLanding.square ? shownLanding.cards : []) : view?.reveals;
   const raidSquares = effects?.findLast(card => card.squares)?.squares ?? [];
-  $('tiles').innerHTML = game.board.map((type, index) => {
+  $('tiles').innerHTML = boardTiles.map((type, index) => {
       const [row, column] = coordinates(index);
       const [label] = game.tiles[type];
       const here = players.filter(player => player.square === index + 1);
@@ -145,7 +146,7 @@ function renderBoard(view) {
         '<div class="pawns">' + here.map(player => '<span data-pawn="' + player.id + '">' +
           token(player, !publicMode && !setup, true) + '</span>').join('') + '</div></div>';
     }).join('');
-  $('legend').innerHTML = Object.entries(game.tiles).map(([type, [label]]) =>
+  $('legend').innerHTML = Object.entries(game.tiles).filter(([type]) => boardTiles.includes(type)).map(([type, [label]]) =>
     '<span>' + imageIcon(type) + ' ' + label + '</span>').join('');
 }
 
@@ -184,7 +185,8 @@ function diceSkillChoices(player) {
 }
 
 function turnControls(player, next) {
-  const { phase, proactive, pending } = state;
+  const { proactive, pending } = state;
+  const phase = game.turnPhase(state);
   if (state.paused) return '<h3>已暫停</h3>' + button('▶　繼續', 'pause', '', 'primary');
   const arrestChoices = () => game.targets(state).map(p => choice(token(p) + ' ' + name(p), 'arrest', p.id)).join('');
   if (phase === 'nearby') return '<h3>封鎖前方對手</h3><div class="choices">' +
@@ -193,7 +195,7 @@ function turnControls(player, next) {
   if (phase === 'arrestOffer') return '<h3>交一把鑰匙拘捕誰？</h3><div class="choices">' + arrestChoices() +
     '</div>' + choice('保留鑰匙', 'arrest', -1, 'quiet');
   if (phase === 'roll') {
-    const swapTargets = player.skills[3] && !proactive ? state.players.filter(p => p !== player && !p.place && p.square !== player.square) : [];
+    const swapTargets = player.skills[3] && !proactive ? state.players.filter(p => p !== player && !p.place && !game.confined(state, p) && p.square !== player.square) : [];
     const diceSkills = !proactive && player.skills[0];
     return button(icon('🎲') + '　擲骰前進', 'roll', '', 'primary roll-button') +
       (diceSkills ? '<details><summary>⚡ 使用技能</summary><div class="choices">' + diceSkillChoices(player) + '</div></details>' : '') +
@@ -205,7 +207,7 @@ function turnControls(player, next) {
     return (!proactive ? '<div class="choices">' + diceSkillChoices(player) + '</div>' : '') +
       button('前進', 'move', '', 'primary');
   }
-  if (phase === 'jail') return '<h3>🔒 禁閉' + (evil ? ' ×' + player.jailed : '') + '</h3>' +
+  if (phase === 'jail') return (evil && player.jailed > 1 ? '<p>每次只減一次刑期，本回合留在原格。</p>' : '') + '<h3>🔒 禁閉' + (evil ? ' ×' + player.jailed : '') + '</h3>' +
     (player.skills[1] ? button('🔓　逃離禁閉', 'jail', 'data-use="true"', 'primary') : '') +
     '<div class="choices">' + game.materials.map(([label, symbol], i) => player.materials[i] ? choice(icon(symbol) + ' 交' + label + '保釋', 'bail', i) : '').join('') + '</div>' +
     button('停一回合', 'jail', '', player.skills[1] ? 'quiet' : 'primary');
@@ -248,7 +250,8 @@ function turnCards(view) {
     const title = event ? game.events[card.index] : game.skills[card.index][0];
     const captions = { nearbyResult: '封鎖結果', arrest: '哨站拘捕', event: '事件卡', draw: '抽到技能', gainSkill: '獲得技能', skill: '技能發動' };
     const caption = captions[card.kind];
-    const detail = card.detail ?? (event ? game.eventEffects[card.index] : game.skills[card.index][2]);
+    const detail = card.detail ?? (event ? game.eventEffects[card.index] :
+      evil && card.index === 1 ? '減少一次禁閉，清零後可前進' : game.skills[card.index][2]);
     return '<article class="reveal-card ' + (event ? 'event-card' : 'skill-card') + '">' +
       '<div class="reveal-image image-icon image-' + symbol + '" aria-hidden="true"></div><div><small>' +
       caption + recipient + '</small><strong>' + title + '</strong><span>' + escapeHTML(detail) + '</span></div></article>';
@@ -330,7 +333,7 @@ function updatePublicPlayback(view) {
 }
 
 function renderLanding({ player, square, cards, detail }) {
-  const type = game.board[square - 1];
+  const type = boardTiles[square - 1];
   const [label] = game.tiles[type];
   return '<section class="card landing-playback" aria-live="polite">' +
     '<h2>' + token(player) + ' ' + name(player) + '</h2>' +
@@ -719,7 +722,7 @@ if (publicMode && roomId) {
         connectHost();
         break;
       case 'rules':
-        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul>' + (evil ? '<li>隨機封鎖抽查 0–9 格，格上所有可被拘捕的玩家各加一次禁閉。</li><li>就地封鎖可拘捕順時針前方 1–3 格的一名對手。</li><li>禁閉可無限累積，每回合處理一次，最後一次處理完才獲出獄保護。</li><li>累計前進 20 格，鑰匙、路線圖和通行證各至少兩件即可逃出。</li>' : '') + '<li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li><li>因技能或事件移到新格時，觸發新格效果。交換位置時，兩人依序結算。</li></ul>' + button('關閉', 'close');
+        $('dialog').innerHTML = '<h2>禁閉規則</h2><ul>' + (evil ? '<li>隨機封鎖抽查 0–9 格，格上所有可被拘捕的玩家各加一次禁閉。</li><li>就地封鎖可拘捕順時針前方 1–3 格的一名對手。</li><li>原空白格均為禁閉格。服刑中仍可被再次拘捕，刑期無上限。每回合處理一次。尚有刑期須留在原格，也不可換位。保釋或用卡清完最後一次才可擲骰。</li><li>累計前進 20 格，鑰匙、路線圖和通行證各至少兩件即可逃出。</li>' : '') + '<li>哨站或懸紅通告：交一把鑰匙拘捕對手，或保留鑰匙。</li><li>拘捕令：擲骰前用卡，免交鑰匙。每回合最多用一張主動技能。</li><li>被捕者留在原格。輪到時可停一回合、交一件物資保釋，或使用逃離禁閉。</li><li>出獄後，直到下一個正常回合結束前，免受所有禁閉。</li><li>因技能或事件移到新格時，觸發新格效果。交換位置時，兩人依序結算。</li></ul>' + button('關閉', 'close');
         $('dialog').showModal();
         break;
       case 'new':

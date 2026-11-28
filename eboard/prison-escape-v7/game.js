@@ -18,6 +18,13 @@
   const board = ['start', 'material', 'blank', 'skill', 'jail', 'material', 'event', 'post',
     'material', 'skill', 'blank', 'jail', 'material', 'event', 'blank', 'skill', 'material',
     'post', 'event', 'exchange'];
+  const evilBoard = board.map(tile => tile === 'blank' ? 'jail' : tile);
+  const boardFor = mode => mode === 'evil' ? evilBoard : board;
+  const confined = (state, player) => state.mode === 'evil' && player.jailed > 0;
+  // Older saves can be waiting for a roll after serving a partial term.
+  const turnPhase = state => ['roll', 'move'].includes(state.phase) && confined(state, state.players[state.active])
+    ? 'next' : state.phase;
+
   const events = ['神秘包裹', '意外發現', '秘密走廊', '臨時封鎖', '突擊搜查', '懸紅通告', '走錯通道', '巡邏阻截', '隨機封鎖', '就地封鎖'];
   const eventEffects = ['隨機獲得 1 件物資', '選擇 1 件物資', '前進 2 格並觸發新格',
     '下回合停一次', '可能失去 1 件物資', '可交一把鑰匙拘捕對手', '退後 2 格', '退後 2 格', '抽查 0–9 格', '可拘捕前方 1–3 格的一名對手'];
@@ -79,7 +86,7 @@
       resolveLanding(state, state.players[next], random, 0, -distance);
     } else {
       delete state.swapLanding;
-      if (!state.players[state.active].place) state.phase = 'roll';
+      if (!state.players[state.active].place && !confined(state, state.players[state.active])) state.phase = 'roll';
     }
   }
 
@@ -200,7 +207,7 @@
   }
 
   function applyLanding(state, player, random, landing) {
-    const tile = board[player.square - 1];
+    const tile = boardFor(state.mode)[player.square - 1];
     if (tile === 'event') {
       const event = draw(state, random);
       state.turnEvents.push(events[event]);
@@ -345,7 +352,7 @@
     if (!previous) return previous;
     const state = JSON.parse(JSON.stringify(previous));
     const player = state.players[landingPlayer(state)];
-    const phase = state.phase;
+    const phase = state.phase = turnPhase(state);
     const index = action.index;
     if (phase === 'ended') return previous;
     if (action.type === 'pause') {
@@ -410,7 +417,7 @@
         break;
       case 'swap': {
         const target = state.players[index];
-        if (phase !== 'roll' || state.proactive || !player.skills[3] || !target || target === player || target.place || target.square === player.square) return previous;
+        if (phase !== 'roll' || state.proactive || !player.skills[3] || !target || target === player || target.place || confined(state, target) || target.square === player.square) return previous;
         const forward = (target.square - player.square + board.length) % board.length;
         const distance = forward <= board.length / 2 ? forward : forward - board.length;
         [player.square, target.square] = [target.square, player.square];
@@ -431,16 +438,16 @@
         if (phase !== 'jail' || !whole(index, 0, 2) || !player.materials[index]) return previous;
         player.materials[index]--;
         serve(state, player);
-        state.phase = 'roll';
-        record(state, player, '交出' + materials[index][0] + '保釋 · 可前進');
+        state.phase = player.jailed ? 'next' : 'roll';
+        record(state, player, '交出' + materials[index][0] + (player.jailed ? '保釋 · 本回合留在原格' : '保釋 · 可前進'));
         break;
       case 'jail':
         if (phase !== 'jail' || (action.use && !player.skills[1])) return previous;
         serve(state, player);
         if (action.use) {
           player.skills[1]--;
-          state.phase = 'roll';
-          reveal(state, 'skill', 1);
+          state.phase = player.jailed ? 'next' : 'roll';
+          reveal(state, 'skill', 1, player.jailed ? '尚有刑期，本回合留在原格' : '清除最後一次禁閉，可前進');
           record(state, player, '使用逃離禁閉');
         } else {
           record(state, player, '🔒 停一回合');
@@ -557,7 +564,7 @@
 
   }
 
-  const game = { materials, skills, tiles, board, events, eventEffects, start, apply, total, surplus, targets, nearby, rankings, nextPlayer, canEnd, publicView };
+  const game = { materials, skills, tiles, board, boardFor, confined, turnPhase, events, eventEffects, start, apply, total, surplus, targets, nearby, rankings, nextPlayer, canEnd, publicView };
   if (typeof module === 'object' && module.exports) module.exports = game;
   else root.PrisonGame = game;
 })(globalThis);

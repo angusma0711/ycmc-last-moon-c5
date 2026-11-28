@@ -311,7 +311,8 @@ test('Evil nearby lockdown wraps and each jail action serves exactly one term', 
     state = act(state, type, options);
     assert.equal(current(state).jailed, remaining);
     assert.equal(current(state).protected, remaining === 0);
-    assert.equal(state.phase, type === 'bail' || options.use ? 'roll' : 'next');
+    assert.equal(state.phase, 'next');
+    assert.equal(act(state, 'roll'), state);
   }
 });
 
@@ -322,5 +323,30 @@ test('Evil requires twenty steps and two of each distinct material', () => {
     state.phase = 'trade';
     state = act(state, 'trade');
     assert.equal(Boolean(current(state).place), win);
+  }
+});
+
+test('Evil former blank squares are jail and jailed players cannot be swapped', () => {
+  for (const mode of ['normal', 'evil']) {
+    for (const square of [3, 11, 15]) {
+      let state = game.start(['甲', '乙'], mode);
+      current(state).square = square - 1;
+      state = move(state, 1);
+      assert.equal(Boolean(current(state).jailed), mode === 'evil');
+    }
+  }
+  const state = game.start(['甲','乙'], 'evil');
+  current(state).skills[3] = 1;
+  Object.assign(state.players[1], { square: 3, jailed: 2 });
+  assert.equal(act(state, 'swap', { index: 1 }), state);
+  assert(game.targets(state).includes(state.players[1]));
+  state.players[1].jailed = 0;
+  const landed = act(state, 'swap', { index: 1 });
+  assert.equal(current(landed).jailed, 1);
+  assert.equal(landed.phase, 'next');
+  for (const type of ['bail', 'jail']) {
+    state.phase = 'jail';
+    Object.assign(current(state), { jailed: 1, materials: [1,0,0], skills: [0,1,0,0,0] });
+    assert.equal(act(state, type, { index: 0, use: true }).phase, 'roll');
   }
 });
